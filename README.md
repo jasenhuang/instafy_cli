@@ -124,7 +124,7 @@ instafy status 3f1c0d2e --wait --json --timeout 600
 
 ## 同步远端工作流
 
-把 ComfyUI `~/ComfyUI/user/default/workflows` 里（含子目录）的 UI 格式工作流，用 CLI 内置的转换器（`src/convert.ts`，等价于原来的 `ui2api.py`）转成 API 格式，按节点标题解析参数后写进工作流目录：
+把 ComfyUI `~/ComfyUI/user/default/workflows` 里（含子目录）的 UI 格式工作流，用 CLI 内置的转换器（`src/convert.ts`）转成 API 格式，按节点标题解析参数后写进工作流目录：
 
 工作流目录默认为 **运行 `instafy` 时所在目录下的 `workflows/`**，也可以在 `~/.instafy.json` 里用 `"workflowsDir"` 指定（支持 `~`，相对路径按运行目录解析）。加载时以发布包内置的 `workflows/` 为基底，再叠加这个目录，同名工作流以后者为准。
 

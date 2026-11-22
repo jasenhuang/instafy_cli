@@ -5,9 +5,8 @@ import type { PromptGraph } from "./client.js";
  *
  * 规则与 ComfyUI 前端一致：widgets_values 按 object_info 中 widget 类型输入的顺序位置映射
  * （required 在 optional 之前），`control_after_generate` 会多吃一个值；连线覆盖字面值。
- * 另外处理两件 Python 版 ui2api.py 也在做的事：子图展开、mute（丢）/bypass（穿透）。
+ * 另外处理两件：子图展开、mute（丢）/bypass（穿透）。
  *
- * 比 ui2api.py 多修了两处：
  * - 子图实例只部分 promotion 时按 socket 名字对齐，而不是按下标（否则会丢连线）；
  * - 动态下拉（COMFY_DYNAMICCOMBO_V3，如 SaveImageAdvanced 的 format）的子控件用
  *   "format.bit_depth" 这种带前缀的键名，并按选中的 key 消费 widgets_values。
