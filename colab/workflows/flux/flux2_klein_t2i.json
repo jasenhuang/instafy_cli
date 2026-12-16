@@ -1,0 +1,210 @@
+{
+  "profile": "flux/flux2_klein_t2i.json",
+  "graph": {
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "images": [
+          "118",
+          0
+        ]
+      }
+    },
+    "114": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "115": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": [
+          "132",
+          0
+        ],
+        "width": [
+          "135_width",
+          0
+        ],
+        "height": [
+          "135_height",
+          0
+        ]
+      }
+    },
+    "116": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "cfg": 2.5,
+        "model": [
+          "130",
+          0
+        ],
+        "positive": [
+          "127",
+          0
+        ],
+        "negative": [
+          "120",
+          0
+        ]
+      }
+    },
+    "117": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "123",
+          0
+        ],
+        "guider": [
+          "116",
+          0
+        ],
+        "sampler": [
+          "114",
+          0
+        ],
+        "sigmas": [
+          "115",
+          0
+        ],
+        "latent_image": [
+          "119",
+          0
+        ]
+      }
+    },
+    "118": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "117",
+          0
+        ],
+        "vae": [
+          "126",
+          0
+        ]
+      }
+    },
+    "119": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": [
+          "135_width",
+          0
+        ],
+        "height": [
+          "135_height",
+          0
+        ],
+        "batch_size": 1
+      }
+    },
+    "120": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "125",
+          0
+        ]
+      }
+    },
+    "123": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "124": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "125": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      }
+    },
+    "126": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "full_encoder_small_decoder.safetensors"
+      }
+    },
+    "127": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "clip": [
+          "125",
+          0
+        ]
+      }
+    },
+    "129": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_flux2Klein9b_asianMix_v1.4.safetensors",
+        "strength_model": 0.75,
+        "model": [
+          "124",
+          0
+        ]
+      }
+    },
+    "130": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX-v7.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "129",
+          0
+        ]
+      }
+    },
+    "132": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      }
+    },
+    "135_width": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 1280
+      }
+    },
+    "135_height": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 736
+      }
+    }
+  },
+  "models": [
+    "diffusion_models/flux-2-klein-9b-fp8.safetensors",
+    "loras/MysticXXX-v7.safetensors",
+    "loras/hina_flux2Klein9b_asianMix_v1.4.safetensors",
+    "text_encoders/qwen_3_8b_fp8mixed.safetensors",
+    "vae/full_encoder_small_decoder.safetensors"
+  ],
+  "nodes": [],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。",
+    "InstafySize 已用两个内置 PrimitiveInt 替代，保留原宽高和连线。"
+  ],
+  "source_sha256": "4b91a6d9d9585c17b9caff040b9671d188c4bad0f4e8ff4fef001dde79455552"
+}

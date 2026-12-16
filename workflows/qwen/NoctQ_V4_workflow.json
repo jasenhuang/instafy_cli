@@ -1,0 +1,352 @@
+{
+  "name": "NoctQ_V4_workflow",
+  "kind": "image",
+  "description": "同步自 qwen/NoctQ_V4_workflow.json",
+  "source": "qwen/NoctQ_V4_workflow.json",
+  "syncedAt": "2026-11-20T06:59:51.565Z",
+  "bindings": {
+    "output": [
+      "8",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "4",
+      "prompt"
+    ],
+    "negative": [
+      "4",
+      "negative_prompt"
+    ],
+    "width": [
+      "5",
+      "width"
+    ],
+    "height": [
+      "5",
+      "height"
+    ],
+    "seed": [
+      "6",
+      "seed"
+    ],
+    "steps": [
+      "22",
+      "value"
+    ],
+    "cfg": [
+      "21",
+      "value"
+    ],
+    "image1": [
+      "11",
+      "image"
+    ],
+    "image2": [
+      "12",
+      "image"
+    ],
+    "image3": [
+      "13",
+      "image"
+    ],
+    "image4": [
+      "14",
+      "image"
+    ],
+    "image5": [
+      "15",
+      "image"
+    ],
+    "image6": [
+      "16",
+      "image"
+    ],
+    "image7": [
+      "17",
+      "image"
+    ],
+    "image8": [
+      "18",
+      "image"
+    ],
+    "image9": [
+      "19",
+      "image"
+    ],
+    "image10": [
+      "20",
+      "image"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "NoctQ_V4_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "4": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "Subject:\nA sip in a kitchen by the window\n\nMain subject:\nAn adult woman in her twenties. Standing at the kitchen counter, facing the right side of the frame. Her torso is in a side-to-back view, with only her face turned toward the camera. Framed from the head to about mid-thigh.\n\nPerson and expression:\nA small oval face, with narrow brown eyes looking directly at the camera from the side. Her mouth is mostly hidden behind a white mug, with a calm expression. Long light brown hair reaching down her back to near her waist, with wispy bangs and softly curled ends. Fair skin with a light peach to pale beige tone.\n\nClothing and pose:\nA white, short-sleeved, cropped top with fine ribbing, with small wavy edges at the cuffs and hem. Simple pale gray underwear.\nHer arm in the foreground is bent, bringing a white mug with a handle to her mouth. Her other hand rests its fingertips on the stone countertop to the right. Her legs are cut off at the bottom edge.\n\nBackground and lighting:\nA light gray stone countertop and dark wooden cabinets in the right foreground, glass coffee containers and plates farther back, and a range hood above. A large window and potted plants in the back left, with a chair in the lower left. Golden backlighting from the window at the back left, with bright outlines along her hair and waist, and soft shadows on her face.\n\nComposition and camera:\nPortrait 3:4. Capturing her standing figure from the side at a slightly low height around chest level. A vertical composition with the counter on the right receding diagonally into the background.\n\nTexture and style:\nA photographic look with a bright, quiet interior, soft skin, subtle lens flare from the window light, and distinct textures for the ribbed fabric, wood, and stone.",
+        "negative_prompt": "text, watermark, logo, signature, extra fingers, visible hands behind back deformed, fused toes, distorted feet, mutated anatomy, asymmetric eyes, plastic waxy skin over-smoothed, oversaturated, HDR, hard shadows, harsh flash, film grain, noisy background objects, low detail background, cropped feet, cropped head, fisheye distortion, wide-angle warping, extra limbs, floating clothing edges, inconsistent fabric tension",
+        "resolution": 1024,
+        "clip": [
+          "2",
+          0
+        ],
+        "images.image_1": [
+          "11",
+          0
+        ],
+        "images.image_8": [
+          "18",
+          0
+        ],
+        "images.image_9": [
+          "19",
+          0
+        ],
+        "images.image_10": [
+          "20",
+          0
+        ],
+        "images.image_2": [
+          "12",
+          0
+        ],
+        "images.image_3": [
+          "13",
+          0
+        ],
+        "images.image_4": [
+          "14",
+          0
+        ],
+        "images.image_5": [
+          "15",
+          0
+        ],
+        "images.image_6": [
+          "16",
+          0
+        ],
+        "images.image_7": [
+          "17",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "5": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1536,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "6": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 787887538065598,
+        "steps": [
+          "22",
+          0
+        ],
+        "cfg": [
+          "21",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "4",
+          1
+        ],
+        "latent_image": [
+          "5",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "7": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "6",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "8": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "NoctQ_V4",
+        "images": [
+          "7",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImage"
+      }
+    },
+    "11": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "12": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
+    "13": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image3"
+      }
+    },
+    "14": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image4"
+      }
+    },
+    "15": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image5"
+      }
+    },
+    "16": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image6"
+      }
+    },
+    "17": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image7"
+      }
+    },
+    "18": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image8"
+      }
+    },
+    "19": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image9"
+      }
+    },
+    "20": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image10"
+      }
+    },
+    "21": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "22": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    }
+  }
+}

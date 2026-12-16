@@ -1,0 +1,192 @@
+{
+  "profile": "qwen/qwen_image_2_1_image_edit.json",
+  "graph": {
+    "461": {
+      "class_type": "SaveImageAdvanced",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "format": "png",
+        "format.bit_depth": "8-bit",
+        "format.input_color_space": "sRGB",
+        "format.channels": "auto",
+        "images": [
+          "481",
+          0
+        ]
+      }
+    },
+    "470": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "478": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "479": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    "480": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      }
+    },
+    "481": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "482",
+          0
+        ],
+        "vae": [
+          "479",
+          0
+        ]
+      }
+    },
+    "482": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": [
+          "497",
+          0
+        ],
+        "cfg": [
+          "498",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "484",
+          0
+        ],
+        "positive": [
+          "485",
+          0
+        ],
+        "negative": [
+          "485",
+          1
+        ],
+        "latent_image": [
+          "483",
+          0
+        ]
+      }
+    },
+    "483": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": false,
+        "on_false": [
+          "485",
+          2
+        ],
+        "on_true": [
+          "480",
+          0
+        ]
+      }
+    },
+    "484": {
+      "class_type": "QwenImage21Cache",
+      "inputs": {
+        "device": "auto",
+        "dtype": "default",
+        "model": [
+          "499",
+          0
+        ]
+      }
+    },
+    "485": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "negative_prompt": "",
+        "resolution": 0,
+        "clip": [
+          "478",
+          0
+        ],
+        "images.image_1": [
+          "470",
+          0
+        ],
+        "vae": [
+          "479",
+          0
+        ],
+        "images.image_2": [
+          "489",
+          0
+        ]
+      }
+    },
+    "486": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "qwen-image-2.1-turbo-Q8_0.gguf"
+      }
+    },
+    "489": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "497": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      }
+    },
+    "498": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      }
+    },
+    "499": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+        "strength_model": 1,
+        "model": [
+          "486",
+          0
+        ]
+      }
+    }
+  },
+  "models": [
+    "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+    "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+    "unet/qwen-image-2.1-turbo-Q8_0.gguf",
+    "vae/qwen_image_2.1_vae_bf16.safetensors"
+  ],
+  "nodes": [
+    "ComfyUI-GGUF"
+  ],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。"
+  ],
+  "source_sha256": "8edba1e54779a6706546d50cc03ed9945525761eb2d42f8ddfba626573a9ddcd"
+}

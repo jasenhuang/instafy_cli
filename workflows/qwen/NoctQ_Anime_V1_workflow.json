@@ -1,0 +1,352 @@
+{
+  "name": "NoctQ_Anime_V1_workflow",
+  "kind": "image",
+  "description": "同步自 qwen/NoctQ_Anime_V1_workflow.json",
+  "source": "qwen/NoctQ_Anime_V1_workflow.json",
+  "syncedAt": "2026-11-20T06:59:51.566Z",
+  "bindings": {
+    "output": [
+      "8",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "4",
+      "prompt"
+    ],
+    "negative": [
+      "4",
+      "negative_prompt"
+    ],
+    "width": [
+      "5",
+      "width"
+    ],
+    "height": [
+      "5",
+      "height"
+    ],
+    "seed": [
+      "6",
+      "seed"
+    ],
+    "steps": [
+      "24",
+      "value"
+    ],
+    "cfg": [
+      "23",
+      "value"
+    ],
+    "image1": [
+      "13",
+      "image"
+    ],
+    "image2": [
+      "14",
+      "image"
+    ],
+    "image3": [
+      "15",
+      "image"
+    ],
+    "image4": [
+      "16",
+      "image"
+    ],
+    "image5": [
+      "17",
+      "image"
+    ],
+    "image6": [
+      "18",
+      "image"
+    ],
+    "image7": [
+      "19",
+      "image"
+    ],
+    "image8": [
+      "20",
+      "image"
+    ],
+    "image9": [
+      "21",
+      "image"
+    ],
+    "image10": [
+      "22",
+      "image"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "NoctQA_V1_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "4": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "FACE IDENTITY  \n20岁出头美丽成年韩国女性。温暖白皙瓷器般的韩国肤色，带有柔和的桃色底调，精致的椭圆脸型，优雅的V形下巴，富有表现力的杏仁形深棕色眼睛，细微的婴儿肥眼袋，自然光泽的玫瑰色嘴唇，柔和的韩国妆容，轻柔腮红，长而自然的睫毛，平静放松的表情，带着柔和的闭唇微笑。\n\nBODY  \n身高恰好163厘米。自然女性化的纤瘦体型，优雅的肩膀，清晰的锁骨，优美的颈部，紧致的女性核心，微妙的腹部上部线条，可见的斜肌线条，纤细的腰部，自然的V形线条，柔和圆润的臀部，长而纤细的腿，以及自然丰满比例的胸部，带有真实的柔软度、自然重力、可信的重量分布和解剖学正确的形状。\n\nOUTFIT  \n忠实再现参考图像中的服装。\n\nInner Top:  \n象牙白纹理无肩带上衣，由柔软类似环状编织面料制成，带有细微的花卉纹理。直线水平领口，贴合胸部，略厚的手工感面料，牢固贴合同时自然勾勒身体曲线。\n\nOuter Layer:  \n轻质象牙白丝绸雪纺开衫，完全敞开穿着。宽松的袖子搭配下垂肩部，柔软飘逸的半透明面料，自然地微微滑落双肩，松散地垂坠在手臂上，随微风轻轻摆动。\n\nBottom:  \n优雅的象牙白缎面垂坠长裙，由光滑丝绸雪纺制成，带有丰富的自然光泽。柔和的对角垂坠和褶皱集中在右臀部，营造出奢华的流动感。\n\n腰带极度超低腰设计，均匀环绕整个髋骨最低部，而不是仅在前中心下沉。前部、侧髋和后部保持相同低高度，带有轻微自然的解剖曲线，让裙子自然从骨盆垂坠，同时露出下腹部、髋骨、腰线和细微的女性V形线条。避免仅前部V形腰带或较高的侧腰设计。\n\nAccessories:  \n简约银色项链配小吊坠，大型优雅银色花卉声明戒指，自然裸色美甲。没有手镯。\n\nSCENE  \n俯瞰宁静京都风格花园的传统豪华日本旅馆，花园中布满鲜绿的枫树、苔藓覆盖的石头、小型锦鲤池塘和木质建筑。站在通往花园的大型敞开木门旁。\n\nCOMPOSITION  \n垂直2:3智能手机生活肖像。中景构图，从大约大腿中部向上框取。主体占据框架约75%，同时郁郁葱葱的日本花园清晰可见。自然抓拍构图，而非时尚编辑风格。\n\nPOSE  \n轻轻倚靠木门。左手轻放在木质栏杆上。右臂自然下垂，手腕放松微弯。一侧肩膀略低，外套自然滑落双肩。头部轻轻向下倾斜，柔和地望向花园。\n\nEXPRESSION  \n柔和沉思的表情，放松向下凝视，闭合嘴唇，优雅宁静平和的心情。\n\nLIGHTING  \n柔和阴天自然日光透过茂密的枫叶过滤。周围枝叶带来轻柔的绿色环境反射光。脸部、肩膀、锁骨和缎面面料上平滑扩散的高光。自然智能手机HDR，平衡曝光。\n\nSTYLE / QUALITY  \n超写实豪华韩国度假美学，融合日本旅馆氛围。自然智能手机摄影，真实皮肤纹理，真实的缎面反射，柔软雪纺透明度，自然面料褶皱，细微HDR，轻柔智能手机锐化，真实景深，无CGI，无工作室灯光，无AI伪影，无夸张解剖结构。",
+        "negative_prompt": "low quality, low resolution, blurry, jpeg artifacts, washed-out colors, sloppy lines, messy line art, extra fingers, missing fingers, badly drawn hands, deformed anatomy, 3d render, photograph, photorealistic",
+        "resolution": 1024,
+        "clip": [
+          "2",
+          0
+        ],
+        "images.image_1": [
+          "13",
+          0
+        ],
+        "images.image_2": [
+          "14",
+          0
+        ],
+        "images.image_3": [
+          "15",
+          0
+        ],
+        "images.image_4": [
+          "16",
+          0
+        ],
+        "images.image_5": [
+          "17",
+          0
+        ],
+        "images.image_6": [
+          "18",
+          0
+        ],
+        "images.image_7": [
+          "19",
+          0
+        ],
+        "images.image_8": [
+          "20",
+          0
+        ],
+        "images.image_9": [
+          "21",
+          0
+        ],
+        "images.image_10": [
+          "22",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "5": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "6": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 826103538223639,
+        "steps": [
+          "24",
+          0
+        ],
+        "cfg": [
+          "23",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "4",
+          1
+        ],
+        "latent_image": [
+          "5",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "7": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "6",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "8": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "NoctQ_Anime",
+        "images": [
+          "7",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImage"
+      }
+    },
+    "13": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "14": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
+    "15": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image3"
+      }
+    },
+    "16": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image4"
+      }
+    },
+    "17": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image5"
+      }
+    },
+    "18": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image6"
+      }
+    },
+    "19": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image7"
+      }
+    },
+    "20": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image8"
+      }
+    },
+    "21": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image9"
+      }
+    },
+    "22": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image10"
+      }
+    },
+    "23": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "24": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    }
+  }
+}

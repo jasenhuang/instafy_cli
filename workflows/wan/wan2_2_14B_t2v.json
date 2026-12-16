@@ -1,0 +1,514 @@
+{
+  "name": "wan2_2_14B_t2v",
+  "kind": "video",
+  "description": "同步自 wan/wan2_2_14B_t2v.json",
+  "source": "wan/wan2_2_14B_t2v.json",
+  "syncedAt": "2026-11-18T06:40:12.232Z",
+  "bindings": {
+    "output": [
+      "80",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "169",
+      "text"
+    ],
+    "negative": [
+      "173",
+      "text"
+    ],
+    "width": [
+      "174",
+      "width"
+    ],
+    "height": [
+      "174",
+      "height"
+    ],
+    "seed": [
+      "170",
+      "noise_seed"
+    ],
+    "fps": [
+      "187",
+      "value"
+    ],
+    "seconds": [
+      "188",
+      "value"
+    ]
+  },
+  "graph": {
+    "80": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/ComfyUI",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "171",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "161": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "nsfw_wan_umt5-xxl_fp8_scaled.safetensors",
+        "type": "wan",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "162": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "163": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "164": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "165": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_t2v_A14b_high_noise_lora_rank64_lightx2v_4step_1217.safetensors",
+        "strength_model": 1.0000000000000002,
+        "model": [
+          "164",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "166": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_t2v_A14b_low_noise_lora_rank64_lightx2v_4step_1217.safetensors",
+        "strength_model": 1.0000000000000002,
+        "model": [
+          "163",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "167": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5.000000000000001,
+        "model": [
+          "183",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ModelSamplingSD3"
+      }
+    },
+    "168": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5.000000000000001,
+        "model": [
+          "182",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ModelSamplingSD3"
+      }
+    },
+    "169": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "Beautiful young European woman with honey blonde hair gracefully turning her head back over shoulder, gentle smile, bright eyes looking at camera. Hair flowing in slow motion as she turns. Soft natural lighting, clean background, cinematic slow-motion portrait.",
+        "clip": [
+          "161",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "170": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "add_noise": "enable",
+        "noise_seed": 643559645641894,
+        "steps": [
+          "184",
+          0
+        ],
+        "cfg": [
+          "186",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": [
+          "185",
+          0
+        ],
+        "return_with_leftover_noise": "enable",
+        "model": [
+          "168",
+          0
+        ],
+        "positive": [
+          "169",
+          0
+        ],
+        "negative": [
+          "173",
+          0
+        ],
+        "latent_image": [
+          "174",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "171": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": [
+          "187",
+          0
+        ],
+        "bit_depth": "auto",
+        "color_space": "sRGB",
+        "codec": "none",
+        "images": [
+          "172",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "CreateVideo"
+      }
+    },
+    "172": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "175",
+          0
+        ],
+        "vae": [
+          "162",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "173": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走，裸露，NSFW",
+        "clip": [
+          "161",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:negative"
+      }
+    },
+    "174": {
+      "class_type": "EmptyHunyuanLatentVideo",
+      "inputs": {
+        "width": 640,
+        "height": 640,
+        "length": [
+          "190",
+          1
+        ],
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "175": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "steps": [
+          "184",
+          0
+        ],
+        "cfg": [
+          "186",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": [
+          "185",
+          0
+        ],
+        "end_at_step": [
+          "184",
+          0
+        ],
+        "return_with_leftover_noise": "disable",
+        "model": [
+          "167",
+          0
+        ],
+        "positive": [
+          "169",
+          0
+        ],
+        "negative": [
+          "173",
+          0
+        ],
+        "latent_image": [
+          "170",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "KSamplerAdvanced"
+      }
+    },
+    "176": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      },
+      "_meta": {
+        "title": "Int (Steps)"
+      }
+    },
+    "177": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 10
+      },
+      "_meta": {
+        "title": "Int (Split Steps)"
+      }
+    },
+    "178": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 4
+      },
+      "_meta": {
+        "title": "Int (Steps)"
+      }
+    },
+    "179": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 2
+      },
+      "_meta": {
+        "title": "Int (Split Steps)"
+      }
+    },
+    "180": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "Float(CFG)"
+      }
+    },
+    "181": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 3.5
+      },
+      "_meta": {
+        "title": "Float(CFG)"
+      }
+    },
+    "182": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "189",
+          0
+        ],
+        "on_false": [
+          "164",
+          0
+        ],
+        "on_true": [
+          "165",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch(high noise model)"
+      }
+    },
+    "183": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "189",
+          0
+        ],
+        "on_false": [
+          "163",
+          0
+        ],
+        "on_true": [
+          "166",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch(low noise model)"
+      }
+    },
+    "184": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "189",
+          0
+        ],
+        "on_false": [
+          "176",
+          0
+        ],
+        "on_true": [
+          "178",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch(steps)"
+      }
+    },
+    "185": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "189",
+          0
+        ],
+        "on_false": [
+          "177",
+          0
+        ],
+        "on_true": [
+          "179",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch(split steps)"
+      }
+    },
+    "186": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "189",
+          0
+        ],
+        "on_false": [
+          "181",
+          0
+        ],
+        "on_true": [
+          "180",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch(CFG)"
+      }
+    },
+    "187": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 24
+      },
+      "_meta": {
+        "title": "instafy:fps"
+      }
+    },
+    "188": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 5
+      },
+      "_meta": {
+        "title": "instafy:seconds"
+      }
+    },
+    "189": {
+      "class_type": "PrimitiveBoolean",
+      "inputs": {
+        "value": true
+      },
+      "_meta": {
+        "title": "Enable Lightning LoRA"
+      }
+    },
+    "190": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "floor(a * b) + 1",
+        "values.a": [
+          "188",
+          0
+        ],
+        "values.b": [
+          "187",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ComfyMathExpression"
+      }
+    }
+  }
+}

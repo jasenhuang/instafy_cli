@@ -95,6 +95,11 @@ export function acceptsRefs(workflow: Workflow, counts: RefCounts): boolean {
   return true;
 }
 
+/** 内置优先级用：只要不超额就能选，没传的槽位剪掉（比如 minimax_h3_r2v 只传 1 张图） */
+function fitsRefs(workflow: Workflow, counts: RefCounts): boolean {
+  return MEDIA_KINDS.every((kind) => counts[kind] <= mediaSlotKeys(workflow, kind).length);
+}
+
 /** 随发布包内置的工作流目录（构建后指向项目根目录下的 workflows/） */
 export const PACKAGED_WORKFLOWS_DIR = fileURLToPath(new URL("../workflows", import.meta.url));
 
@@ -197,8 +202,8 @@ export interface DefaultWorkflowNames {
 const DEFAULT_PREFERENCES: Record<string, string[]> = {
   "image:plain": ["qwen_image_2_1_t2i", "zimage_turbo_t2i", "flux2_klein_t2i", "flux1_dev_t2i"],
   "image:ref": ["qwen_image_2_1_image_edit", "flux2_klein_i2i"],
-  "video:plain": ["minimax_h3_i2v", "wan2_2_14B_t2v", "ltx-2b-t2v", "minimax_h3_director_turbo"],
-  "video:ref": ["minimax_h3_i2v", "minimax_h3_r2v", "wan2_2_14B_i2v", "minimax_h3_i2v_uncensored"],
+  "video:plain": ["minimax_h3_r2v", "minimax_h3_i2v", "wan2_2_14B_t2v", "ltx-2b-t2v", "minimax_h3_director_turbo"],
+  "video:ref": ["minimax_h3_r2v", "minimax_h3_i2v", "wan2_2_14B_i2v", "minimax_h3_i2v_uncensored"],
 };
 
 function pickDefault(
@@ -222,8 +227,8 @@ function pickDefault(
   for (const name of DEFAULT_PREFERENCES[key] ?? []) {
     const workflow = workflows.get(name);
     if (!workflow || workflow.kind !== kind) continue;
-    // 内置优先级里排前面的可能只接图片，传了视频/音频就跳过它
-    if (!hasRef || acceptsRefs(workflow, refs)) return workflow;
+    // 内置优先级是显式指定的一串，只跳过接不下的（比如传了参考视频就不能选只接图片的）
+    if (fitsRefs(workflow, refs)) return workflow;
   }
 
   const fallback = [...workflows.values()]

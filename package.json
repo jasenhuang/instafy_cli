@@ -9,12 +9,14 @@
   },
   "files": [
     "dist",
-    "workflows"
+    "workflows",
+    "colab"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/cli.js",
     "dev": "tsx src/cli.ts",
-    "start": "node dist/cli.js"
+    "start": "node dist/cli.js",
+    "test": "tsc -p tsconfig.json && node --test tests/*.test.ts"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

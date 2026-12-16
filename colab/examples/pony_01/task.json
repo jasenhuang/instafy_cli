@@ -1,0 +1,18 @@
+{
+  "id": "pony-001",
+  "negative_prompt": "blurry, text, watermark",
+  "params": {
+    "cfg": 7,
+    "height": 768,
+    "seed": 42,
+    "steps": 28,
+    "width": 512
+  },
+  "prompt": "A colorful origami crane on a wooden desk, soft daylight, still life, no people.",
+  "references": {
+    "images": [],
+    "videos": []
+  },
+  "schema_version": 1,
+  "workflow": "pony/pony_t2i.json"
+}

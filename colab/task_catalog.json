@@ -1,0 +1,4120 @@
+{
+  "schema_version": 1,
+  "workflows": {
+    "flux/flux1_dev_t2i.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "61",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "60",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "60",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "62",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "74",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "75",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "flux/flux2_klein_i2i.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "167",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "159",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "159",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "156",
+            "noise_seed"
+          ]
+        ],
+        "steps": [
+          [
+            "195",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "160",
+            "cfg"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "76",
+            "image"
+          ],
+          [
+            "121",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 2,
+        "videos": 0
+      }
+    },
+    "flux/flux2_klein_t2i.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "127",
+            "text"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "120",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "135_width",
+            "value"
+          ]
+        ],
+        "height": [
+          [
+            "135_height",
+            "value"
+          ]
+        ],
+        "seed": [
+          [
+            "123",
+            "noise_seed"
+          ]
+        ],
+        "steps": [
+          [
+            "132",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "116",
+            "cfg"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "itx/ltx-2b-t2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "text"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "5",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "6",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "6",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "9",
+            "noise_seed"
+          ]
+        ],
+        "steps": [
+          [
+            "19",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "7",
+            "cfg"
+          ]
+        ],
+        "fps": [
+          [
+            "17",
+            "value"
+          ]
+        ],
+        "seconds": [
+          [
+            "16",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "minimax_h3/minimax_h3_i2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "133",
+            "prompt"
+          ]
+        ],
+        "seed": [
+          [
+            "131",
+            "noise_seed"
+          ]
+        ],
+        "steps": [
+          [
+            "126",
+            "steps"
+          ]
+        ],
+        "fps": [
+          [
+            "144",
+            "value"
+          ]
+        ],
+        "seconds": [
+          [
+            "135",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "114",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 1,
+        "videos": 0
+      }
+    },
+    "minimax_h3/minimax_h3_r2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "138",
+            "value"
+          ]
+        ],
+        "width": [
+          [
+            "179_width",
+            "value"
+          ]
+        ],
+        "height": [
+          [
+            "179_height",
+            "value"
+          ]
+        ],
+        "seed": [
+          [
+            "129",
+            "noise_seed"
+          ]
+        ],
+        "steps": [
+          [
+            "144",
+            "value"
+          ]
+        ],
+        "fps": [
+          [
+            "181",
+            "value"
+          ]
+        ],
+        "seconds": [
+          [
+            "132",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "137",
+            "image"
+          ]
+        ],
+        "videos": [
+          [
+            "156",
+            "file"
+          ]
+        ]
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 1
+      }
+    },
+    "pi-H3/pi_h3_i2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "8",
+            "prompt"
+          ]
+        ],
+        "width": [
+          [
+            "8",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "8",
+            "height"
+          ]
+        ],
+        "frames": [
+          [
+            "8",
+            "length"
+          ]
+        ],
+        "seed": [
+          [
+            "10",
+            "noise_seed"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "7",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 1,
+        "videos": 0
+      }
+    },
+    "pi-H3/pi_h3_r2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "11",
+            "prompt"
+          ]
+        ],
+        "width": [
+          [
+            "11",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "11",
+            "height"
+          ]
+        ],
+        "frames": [
+          [
+            "11",
+            "length"
+          ],
+          [
+            "10",
+            "max_frames"
+          ]
+        ],
+        "seed": [
+          [
+            "13",
+            "noise_seed"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "7",
+            "image"
+          ]
+        ],
+        "videos": [
+          [
+            "8",
+            "file"
+          ]
+        ]
+      },
+      "minimum_references": {
+        "images": 1,
+        "videos": 1
+      }
+    },
+    "pony/pony_t2i.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "2",
+            "text"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "3",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "4",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "4",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "5",
+            "seed"
+          ],
+          [
+            "13",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "11",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "10",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "qwen/NoctQ_Anime_V1_workflow.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "prompt"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "4",
+            "negative_prompt"
+          ]
+        ],
+        "width": [
+          [
+            "5",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "5",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "6",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "24",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "23",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "13",
+            "image"
+          ],
+          [
+            "14",
+            "image"
+          ],
+          [
+            "15",
+            "image"
+          ],
+          [
+            "16",
+            "image"
+          ],
+          [
+            "17",
+            "image"
+          ],
+          [
+            "18",
+            "image"
+          ],
+          [
+            "19",
+            "image"
+          ],
+          [
+            "20",
+            "image"
+          ],
+          [
+            "21",
+            "image"
+          ],
+          [
+            "22",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "qwen/NoctQ_V4_workflow.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "4",
+            "prompt"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "4",
+            "negative_prompt"
+          ]
+        ],
+        "width": [
+          [
+            "5",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "5",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "6",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "22",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "21",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "11",
+            "image"
+          ],
+          [
+            "12",
+            "image"
+          ],
+          [
+            "13",
+            "image"
+          ],
+          [
+            "14",
+            "image"
+          ],
+          [
+            "15",
+            "image"
+          ],
+          [
+            "16",
+            "image"
+          ],
+          [
+            "17",
+            "image"
+          ],
+          [
+            "18",
+            "image"
+          ],
+          [
+            "19",
+            "image"
+          ],
+          [
+            "20",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "qwen/qwen_image_2_1_image_edit.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "485",
+            "prompt"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "485",
+            "negative_prompt"
+          ]
+        ],
+        "width": [
+          [
+            "480",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "480",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "482",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "497",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "498",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "470",
+            "image"
+          ],
+          [
+            "489",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 1,
+        "videos": 0
+      }
+    },
+    "qwen/qwen_image_2_1_t2i.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "471",
+            "prompt"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "471",
+            "negative_prompt"
+          ]
+        ],
+        "seed": [
+          [
+            "476",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "479",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "481",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "wan/wan2_2_14B_i2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "171",
+            "text"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "168",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "181",
+            "noise_seed"
+          ]
+        ],
+        "fps": [
+          [
+            "193",
+            "value"
+          ]
+        ],
+        "seconds": [
+          [
+            "192",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "97",
+            "image"
+          ]
+        ],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 1,
+        "videos": 0
+      }
+    },
+    "wan/wan2_2_14B_t2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "169",
+            "text"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "173",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "174",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "174",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "170",
+            "noise_seed"
+          ]
+        ],
+        "fps": [
+          [
+            "187",
+            "value"
+          ]
+        ],
+        "seconds": [
+          [
+            "188",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    },
+    "wan/wan_animate2_v2v.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "605",
+            "value"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "261:4",
+            "text"
+          ]
+        ],
+        "seed": [
+          [
+            "261:19",
+            "noise_seed"
+          ]
+        ],
+        "steps": [
+          [
+            "261:18",
+            "steps"
+          ]
+        ],
+        "cfg": [
+          [
+            "261:19",
+            "cfg"
+          ]
+        ],
+        "fps": [
+          [
+            "865",
+            "value"
+          ]
+        ],
+        "seconds": [
+          [
+            "864",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [
+          [
+            "189",
+            "image"
+          ]
+        ],
+        "videos": [
+          [
+            "240",
+            "file"
+          ]
+        ]
+      },
+      "minimum_references": {
+        "images": 1,
+        "videos": 1
+      }
+    },
+    "zimage/zimage_turbo_t2i.json": {
+      "bindings": {
+        "prompt": [
+          [
+            "96",
+            "text"
+          ]
+        ],
+        "negative_prompt": [
+          [
+            "103",
+            "text"
+          ]
+        ],
+        "width": [
+          [
+            "97",
+            "width"
+          ]
+        ],
+        "height": [
+          [
+            "97",
+            "height"
+          ]
+        ],
+        "seed": [
+          [
+            "131",
+            "seed"
+          ]
+        ],
+        "steps": [
+          [
+            "472",
+            "value"
+          ]
+        ],
+        "cfg": [
+          [
+            "471",
+            "value"
+          ]
+        ]
+      },
+      "references": {
+        "images": [],
+        "videos": []
+      },
+      "minimum_references": {
+        "images": 0,
+        "videos": 0
+      }
+    }
+  },
+  "nodes": {
+    "BasicGuider": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "conditioning": [
+            "CONDITIONING"
+          ]
+        }
+      },
+      "output": [
+        "GUIDER"
+      ]
+    },
+    "BasicScheduler": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "scheduler": [
+            "COMBO"
+          ],
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 10000,
+              "default": 20
+            }
+          ],
+          "denoise": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "SIGMAS"
+      ]
+    },
+    "BatchImagesNode": {
+      "input": {
+        "required": {
+          "images": [
+            "COMFY_AUTOGROW_V3"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "CFGGuider": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "cfg": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 8
+            }
+          ]
+        }
+      },
+      "output": [
+        "GUIDER"
+      ]
+    },
+    "CLIPLoader": {
+      "input": {
+        "required": {
+          "clip_name": [
+            "STRING"
+          ],
+          "type": [
+            [
+              "stable_diffusion",
+              "stable_cascade",
+              "sd3",
+              "stable_audio",
+              "mochi",
+              "ltxv",
+              "pixart",
+              "cosmos",
+              "lumina2",
+              "wan",
+              "hidream",
+              "chroma",
+              "ace",
+              "omnigen2",
+              "qwen_image",
+              "hunyuan_image",
+              "flux2",
+              "ovis",
+              "longcat_image",
+              "cogvideox",
+              "lens",
+              "pixeldit",
+              "ideogram4",
+              "boogu",
+              "krea2",
+              "joyimage",
+              "mage",
+              "minimax",
+              "yue2",
+              "flux3",
+              "moss_image",
+              "fibo2",
+              "pan2"
+            ]
+          ]
+        },
+        "optional": {
+          "device": [
+            [
+              "default",
+              "cpu"
+            ]
+          ]
+        }
+      },
+      "output": [
+        "CLIP"
+      ]
+    },
+    "CLIPSetLastLayer": {
+      "input": {
+        "required": {
+          "clip": [
+            "CLIP"
+          ],
+          "stop_at_clip_layer": [
+            "INT",
+            {
+              "min": -24,
+              "max": -1,
+              "default": -1
+            }
+          ]
+        }
+      },
+      "output": [
+        "CLIP"
+      ]
+    },
+    "CLIPTextEncode": {
+      "input": {
+        "required": {
+          "text": [
+            "STRING"
+          ],
+          "clip": [
+            "CLIP"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING"
+      ]
+    },
+    "CLIPVisionEncode": {
+      "input": {
+        "required": {
+          "clip_vision": [
+            "CLIP_VISION"
+          ],
+          "image": [
+            "STRING"
+          ],
+          "crop": [
+            [
+              "center",
+              "none"
+            ]
+          ]
+        }
+      },
+      "output": [
+        "CLIP_VISION_OUTPUT"
+      ]
+    },
+    "CLIPVisionLoader": {
+      "input": {
+        "required": {
+          "clip_name": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "CLIP_VISION"
+      ]
+    },
+    "CheckpointLoaderSimple": {
+      "input": {
+        "required": {
+          "ckpt_name": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "MODEL",
+        "CLIP",
+        "VAE"
+      ]
+    },
+    "ComfyMathExpression": {
+      "input": {
+        "required": {
+          "expression": [
+            "STRING",
+            {
+              "default": "a + b"
+            }
+          ],
+          "values": [
+            "COMFY_AUTOGROW_V3"
+          ]
+        }
+      },
+      "output": [
+        "FLOAT",
+        "INT",
+        "BOOLEAN"
+      ]
+    },
+    "ComfySwitchNode": {
+      "input": {
+        "required": {
+          "switch": [
+            "BOOLEAN"
+          ]
+        },
+        "optional": {
+          "on_false": [
+            "COMFY_MATCHTYPE_V3"
+          ],
+          "on_true": [
+            "COMFY_MATCHTYPE_V3"
+          ]
+        }
+      },
+      "output": [
+        "COMFY_MATCHTYPE_V3"
+      ]
+    },
+    "ConditioningZeroOut": {
+      "input": {
+        "required": {
+          "conditioning": [
+            "CONDITIONING"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING"
+      ]
+    },
+    "ContextWindowsManual": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "context_length": [
+            "INT",
+            {
+              "min": 1,
+              "default": 16
+            }
+          ],
+          "context_overlap": [
+            "INT",
+            {
+              "min": 0,
+              "default": 4
+            }
+          ],
+          "context_schedule": [
+            "COMBO",
+            {
+              "default": "standard_static"
+            }
+          ],
+          "context_stride": [
+            "INT",
+            {
+              "min": 1,
+              "default": 1
+            }
+          ],
+          "closed_loop": [
+            "BOOLEAN",
+            {
+              "default": false
+            }
+          ],
+          "fuse_method": [
+            "COMBO",
+            {
+              "default": "pyramid"
+            }
+          ],
+          "dim": [
+            "INT",
+            {
+              "min": 0,
+              "max": 5,
+              "default": 0
+            }
+          ],
+          "freenoise": [
+            "BOOLEAN",
+            {
+              "default": false
+            }
+          ],
+          "cond_retain_index_list": [
+            "STRING",
+            {
+              "default": ""
+            }
+          ],
+          "split_conds_to_windows": [
+            "BOOLEAN",
+            {
+              "default": false
+            }
+          ],
+          "latent_retain_index_list": [
+            "STRING",
+            {
+              "default": ""
+            }
+          ],
+          "causal_window_fix": [
+            "BOOLEAN",
+            {
+              "default": true
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "CreateVideo": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE"
+          ],
+          "fps": [
+            "FLOAT",
+            {
+              "min": 1,
+              "max": 120,
+              "default": 30
+            }
+          ]
+        },
+        "optional": {
+          "audio": [
+            "STRING"
+          ],
+          "bit_depth": [
+            "COMBO",
+            {
+              "default": "auto"
+            }
+          ],
+          "color_space": [
+            "COMBO",
+            {
+              "default": "sRGB"
+            }
+          ],
+          "chroma_subsampling": [
+            "COMBO",
+            {
+              "default": "auto"
+            }
+          ],
+          "codec": [
+            "COMBO",
+            {
+              "default": "none"
+            }
+          ]
+        }
+      },
+      "output": [
+        "VIDEO"
+      ]
+    },
+    "DWD Decode": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "DualCLIPLoader": {
+      "input": {
+        "required": {
+          "clip_name1": [
+            "STRING"
+          ],
+          "clip_name2": [
+            "STRING"
+          ],
+          "type": [
+            [
+              "sdxl",
+              "sd3",
+              "flux",
+              "hunyuan_video",
+              "hidream",
+              "hunyuan_image",
+              "hunyuan_video_15",
+              "kandinsky5",
+              "kandinsky5_image",
+              "ltxv",
+              "newbie",
+              "ace"
+            ]
+          ]
+        },
+        "optional": {
+          "device": [
+            [
+              "default",
+              "cpu"
+            ]
+          ]
+        }
+      },
+      "output": [
+        "CLIP"
+      ]
+    },
+    "EmptyFlux2LatentImage": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "EmptyHunyuanLatentVideo": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 848
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 480
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 1,
+              "max": 16384,
+              "default": 25
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "EmptyLTXVLatentVideo": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "min": 64,
+              "max": 16384,
+              "default": 768
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 64,
+              "max": 16384,
+              "default": 512
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 1,
+              "max": 16384,
+              "default": 97
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "EmptyLatentImage": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "EmptySD3LatentImage": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "Flux2Scheduler": {
+      "input": {
+        "required": {
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 20
+            }
+          ],
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 1024
+            }
+          ]
+        }
+      },
+      "output": [
+        "SIGMAS"
+      ]
+    },
+    "GetImageSize": {
+      "input": {
+        "required": {
+          "image": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "INT",
+        "INT",
+        "INT"
+      ]
+    },
+    "GetVideoComponents": {
+      "input": {
+        "required": {
+          "video": [
+            "VIDEO"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE",
+        "AUDIO",
+        "FLOAT",
+        "COMBO",
+        "COMBO"
+      ]
+    },
+    "H3UpscaleSizeLD": {
+      "input": {
+        "required": {
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 480
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 608
+            }
+          ],
+          "mode": [
+            [
+              "megapixels",
+              "multiple",
+              "long_edge"
+            ],
+            {
+              "default": "megapixels"
+            }
+          ],
+          "megapixels": [
+            "FLOAT",
+            {
+              "min": 0.05,
+              "max": 16,
+              "default": 2
+            }
+          ],
+          "multiple": [
+            "FLOAT",
+            {
+              "min": 0.25,
+              "max": 8,
+              "default": 2
+            }
+          ],
+          "long_edge": [
+            "INT",
+            {
+              "min": 64,
+              "max": 16384,
+              "default": 1440
+            }
+          ],
+          "align": [
+            "INT",
+            {
+              "min": 1,
+              "max": 256,
+              "default": 32
+            }
+          ]
+        }
+      },
+      "output": [
+        "INT",
+        "INT",
+        "FLOAT",
+        "STRING"
+      ]
+    },
+    "H3VideoFit": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE"
+          ],
+          "mode": [
+            [
+              "trim tail (default)",
+              "trim head",
+              "pad tail (freeze last frame)",
+              "nearest (trim or pad)"
+            ],
+            {
+              "default": "trim tail (default)"
+            }
+          ]
+        },
+        "optional": {
+          "max_frames": [
+            "INT",
+            {
+              "min": 0,
+              "max": 3600,
+              "default": 0
+            }
+          ],
+          "fps": [
+            "FLOAT",
+            {
+              "min": 1,
+              "max": 240,
+              "default": 24
+            }
+          ],
+          "audio": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE",
+        "INT",
+        "AUDIO",
+        "STRING"
+      ]
+    },
+    "ImageFromBatch": {
+      "input": {
+        "required": {
+          "image": [
+            "STRING"
+          ],
+          "batch_index": [
+            "INT",
+            {
+              "min": -16384,
+              "max": 16384,
+              "default": 0
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "ImageScaleToTotalPixels": {
+      "input": {
+        "required": {
+          "image": [
+            "STRING"
+          ],
+          "upscale_method": [
+            "COMBO"
+          ],
+          "megapixels": [
+            "FLOAT",
+            {
+              "min": 0.01,
+              "max": 16,
+              "default": 1
+            }
+          ],
+          "resolution_steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 256,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "KSampler": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "seed": [
+            "INT",
+            {
+              "min": 0,
+              "max": 18446744073709552000,
+              "default": 0
+            }
+          ],
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 10000,
+              "default": 20
+            }
+          ],
+          "cfg": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 8
+            }
+          ],
+          "sampler_name": [
+            [
+              "euler",
+              "euler_cfg_pp",
+              "euler_ancestral",
+              "euler_ancestral_cfg_pp",
+              "heun",
+              "heunpp2",
+              "exp_heun_2_x0",
+              "exp_heun_2_x0_sde",
+              "dpm_2",
+              "dpm_2_ancestral",
+              "lms",
+              "dpm_fast",
+              "dpm_adaptive",
+              "dpmpp_2s_ancestral",
+              "dpmpp_2s_ancestral_cfg_pp",
+              "dpmpp_sde",
+              "dpmpp_sde_gpu",
+              "dpmpp_2m",
+              "dpmpp_2m_cfg_pp",
+              "dpmpp_2m_sde",
+              "dpmpp_2m_sde_gpu",
+              "dpmpp_2m_sde_heun",
+              "dpmpp_2m_sde_heun_gpu",
+              "dpmpp_3m_sde",
+              "dpmpp_3m_sde_gpu",
+              "ddpm",
+              "lcm",
+              "ipndm",
+              "ipndm_v",
+              "deis",
+              "cfgpp_ud10_ab",
+              "res_multistep",
+              "res_multistep_cfg_pp",
+              "res_multistep_ancestral",
+              "res_multistep_ancestral_cfg_pp",
+              "gradient_estimation",
+              "gradient_estimation_cfg_pp",
+              "er_sde",
+              "seeds_2",
+              "seeds_3",
+              "sa_solver",
+              "sa_solver_pece",
+              "ddim",
+              "uni_pc",
+              "uni_pc_bh2"
+            ]
+          ],
+          "scheduler": [
+            [
+              "simple",
+              "sgm_uniform",
+              "karras",
+              "exponential",
+              "ddim_uniform",
+              "beta",
+              "normal",
+              "linear_quadratic",
+              "kl_optimal"
+            ]
+          ],
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "latent_image": [
+            "LATENT"
+          ],
+          "denoise": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "KSamplerAdvanced": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "add_noise": [
+            [
+              "enable",
+              "disable"
+            ]
+          ],
+          "noise_seed": [
+            "INT",
+            {
+              "min": 0,
+              "max": 18446744073709552000,
+              "default": 0
+            }
+          ],
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 10000,
+              "default": 20
+            }
+          ],
+          "cfg": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 8
+            }
+          ],
+          "sampler_name": [
+            [
+              "euler",
+              "euler_cfg_pp",
+              "euler_ancestral",
+              "euler_ancestral_cfg_pp",
+              "heun",
+              "heunpp2",
+              "exp_heun_2_x0",
+              "exp_heun_2_x0_sde",
+              "dpm_2",
+              "dpm_2_ancestral",
+              "lms",
+              "dpm_fast",
+              "dpm_adaptive",
+              "dpmpp_2s_ancestral",
+              "dpmpp_2s_ancestral_cfg_pp",
+              "dpmpp_sde",
+              "dpmpp_sde_gpu",
+              "dpmpp_2m",
+              "dpmpp_2m_cfg_pp",
+              "dpmpp_2m_sde",
+              "dpmpp_2m_sde_gpu",
+              "dpmpp_2m_sde_heun",
+              "dpmpp_2m_sde_heun_gpu",
+              "dpmpp_3m_sde",
+              "dpmpp_3m_sde_gpu",
+              "ddpm",
+              "lcm",
+              "ipndm",
+              "ipndm_v",
+              "deis",
+              "cfgpp_ud10_ab",
+              "res_multistep",
+              "res_multistep_cfg_pp",
+              "res_multistep_ancestral",
+              "res_multistep_ancestral_cfg_pp",
+              "gradient_estimation",
+              "gradient_estimation_cfg_pp",
+              "er_sde",
+              "seeds_2",
+              "seeds_3",
+              "sa_solver",
+              "sa_solver_pece",
+              "ddim",
+              "uni_pc",
+              "uni_pc_bh2"
+            ]
+          ],
+          "scheduler": [
+            [
+              "simple",
+              "sgm_uniform",
+              "karras",
+              "exponential",
+              "ddim_uniform",
+              "beta",
+              "normal",
+              "linear_quadratic",
+              "kl_optimal"
+            ]
+          ],
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "latent_image": [
+            "LATENT"
+          ],
+          "start_at_step": [
+            "INT",
+            {
+              "min": 0,
+              "max": 10000,
+              "default": 0
+            }
+          ],
+          "end_at_step": [
+            "INT",
+            {
+              "min": 0,
+              "max": 10000,
+              "default": 10000
+            }
+          ],
+          "return_with_leftover_noise": [
+            [
+              "disable",
+              "enable"
+            ]
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "KSamplerSelect": {
+      "input": {
+        "required": {
+          "sampler_name": [
+            "COMBO"
+          ]
+        }
+      },
+      "output": [
+        "SAMPLER"
+      ]
+    },
+    "LTXVScheduler": {
+      "input": {
+        "required": {
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 10000,
+              "default": 20
+            }
+          ],
+          "max_shift": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 2.05
+            }
+          ],
+          "base_shift": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 0.95
+            }
+          ],
+          "stretch": [
+            "BOOLEAN",
+            {
+              "default": true
+            }
+          ],
+          "terminal": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 0.99,
+              "default": 0.1
+            }
+          ]
+        },
+        "optional": {
+          "latent": [
+            "LATENT"
+          ]
+        }
+      },
+      "output": [
+        "SIGMAS"
+      ]
+    },
+    "LTXVSeparateAVLatent": {
+      "input": {
+        "required": {
+          "av_latent": [
+            "LATENT"
+          ]
+        }
+      },
+      "output": [
+        "LATENT",
+        "LATENT"
+      ]
+    },
+    "LatentUpscaleBy": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT"
+          ],
+          "upscale_method": [
+            [
+              "nearest-exact",
+              "bilinear",
+              "area",
+              "bicubic",
+              "bislerp"
+            ]
+          ],
+          "scale_by": [
+            "FLOAT",
+            {
+              "min": 0.01,
+              "max": 8,
+              "default": 1.5
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "Load LakonLab Adapter": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "adapter_name": [
+            "STRING"
+          ],
+          "adapter_strength": [
+            "FLOAT",
+            {
+              "min": -100,
+              "max": 100,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "LoadImage": {
+      "input": {
+        "required": {
+          "image": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE",
+        "MASK"
+      ]
+    },
+    "LoadVideo": {
+      "input": {
+        "required": {
+          "file": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "VIDEO"
+      ]
+    },
+    "LoraLoaderModelOnly": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "lora_name": [
+            "STRING"
+          ],
+          "strength_model": [
+            "FLOAT",
+            {
+              "min": -100,
+              "max": 100,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "MiniMaxH3ImageToVideo": {
+      "input": {
+        "required": {
+          "clip": [
+            "CLIP"
+          ],
+          "vae": [
+            "VAE"
+          ],
+          "prompt": [
+            "STRING"
+          ],
+          "width": [
+            "INT",
+            {
+              "min": 32,
+              "max": 16384,
+              "default": 1344
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 32,
+              "max": 16384,
+              "default": 768
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 5,
+              "max": 3600,
+              "default": 124
+            }
+          ]
+        },
+        "optional": {
+          "first_frame": [
+            "IMAGE"
+          ],
+          "last_frame": [
+            "IMAGE"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING",
+        "LATENT"
+      ]
+    },
+    "MiniMaxH3ReferenceToVideo": {
+      "input": {
+        "required": {
+          "clip": [
+            "CLIP"
+          ],
+          "prompt": [
+            "STRING"
+          ],
+          "width": [
+            "INT",
+            {
+              "min": 32,
+              "max": 16384,
+              "default": 1344
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 32,
+              "max": 16384,
+              "default": 768
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 5,
+              "max": 3600,
+              "default": 124
+            }
+          ],
+          "ref_image_size": [
+            "COMBO",
+            {
+              "default": "match"
+            }
+          ]
+        },
+        "optional": {
+          "vae": [
+            "VAE"
+          ],
+          "audio_vae": [
+            "VAE"
+          ],
+          "ref_images": [
+            "COMFY_AUTOGROW_V3"
+          ],
+          "ref_videos": [
+            "COMFY_AUTOGROW_V3"
+          ],
+          "ref_video_audios": [
+            "COMFY_AUTOGROW_V3"
+          ],
+          "ref_audios": [
+            "COMFY_AUTOGROW_V3"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING",
+        "LATENT"
+      ]
+    },
+    "MiniMaxH3SigmaShift": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "shift_video": [
+            "FLOAT",
+            {
+              "min": 0.01,
+              "max": 100,
+              "default": 12
+            }
+          ],
+          "shift_audio": [
+            "FLOAT",
+            {
+              "min": 0.01,
+              "max": 100,
+              "default": 3
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "MinimaxH3LatentUpscaler3D": {
+      "input": {
+        "required": {
+          "latent": [
+            "*"
+          ],
+          "model_name": [
+            "STRING"
+          ],
+          "mode": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "scale by multiplier",
+                  "inputs": {
+                    "required": {
+                      "scale": [
+                        "FLOAT",
+                        {
+                          "min": 1,
+                          "max": 4,
+                          "default": 2
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "target dimensions",
+                  "inputs": {
+                    "required": {
+                      "width": [
+                        "INT",
+                        {
+                          "min": 64,
+                          "max": 4096,
+                          "default": 1280
+                        }
+                      ],
+                      "height": [
+                        "INT",
+                        {
+                          "min": 64,
+                          "max": 4096,
+                          "default": 704
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "megapixels",
+                  "inputs": {
+                    "required": {
+                      "megapixels": [
+                        "FLOAT",
+                        {
+                          "min": 0.1,
+                          "max": 8,
+                          "default": 1
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "align": [
+            "INT",
+            {
+              "min": 1,
+              "max": 512,
+              "default": 32
+            }
+          ],
+          "device": [
+            "COMBO",
+            {
+              "default": "cuda"
+            }
+          ],
+          "precision": [
+            "COMBO",
+            {
+              "default": "fp16"
+            }
+          ]
+        }
+      },
+      "output": [
+        "*"
+      ]
+    },
+    "ModelSamplingAuraFlow": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "shift": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 1.73
+            }
+          ]
+        },
+        "optional": {
+          "sampling": [
+            [
+              "flow",
+              "img_to_img_velocity"
+            ],
+            {
+              "default": "flow"
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "ModelSamplingSD3": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "shift": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 3
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "PrimitiveBoolean": {
+      "input": {
+        "required": {
+          "value": [
+            "BOOLEAN"
+          ]
+        }
+      },
+      "output": [
+        "BOOLEAN"
+      ]
+    },
+    "PrimitiveFloat": {
+      "input": {
+        "required": {
+          "value": [
+            "FLOAT",
+            {
+              "min": -9223372036854776000,
+              "max": 9223372036854776000
+            }
+          ]
+        }
+      },
+      "output": [
+        "FLOAT"
+      ]
+    },
+    "PrimitiveInt": {
+      "input": {
+        "required": {
+          "value": [
+            "INT",
+            {
+              "min": -9223372036854776000,
+              "max": 9223372036854776000
+            }
+          ]
+        }
+      },
+      "output": [
+        "INT"
+      ]
+    },
+    "PrimitiveStringMultiline": {
+      "input": {
+        "required": {
+          "value": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "STRING"
+      ]
+    },
+    "QwenImage21Cache": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "device": [
+            "COMBO",
+            {
+              "default": "auto"
+            }
+          ],
+          "dtype": [
+            "COMBO",
+            {
+              "default": "default"
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "RandomNoise": {
+      "input": {
+        "required": {
+          "noise_seed": [
+            "INT",
+            {
+              "min": 0,
+              "max": 18446744073709552000,
+              "default": 0
+            }
+          ]
+        }
+      },
+      "output": [
+        "NOISE"
+      ]
+    },
+    "ReferenceLatent": {
+      "input": {
+        "required": {
+          "conditioning": [
+            "CONDITIONING"
+          ]
+        },
+        "optional": {
+          "latent": [
+            "LATENT"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING"
+      ]
+    },
+    "ResizeImageMaskNode": {
+      "input": {
+        "required": {
+          "input": [
+            "COMFY_MATCHTYPE_V3"
+          ],
+          "resize_type": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "scale dimensions",
+                  "inputs": {
+                    "required": {
+                      "width": [
+                        "INT",
+                        {
+                          "min": 0,
+                          "max": 16384,
+                          "default": 512
+                        }
+                      ],
+                      "height": [
+                        "INT",
+                        {
+                          "min": 0,
+                          "max": 16384,
+                          "default": 512
+                        }
+                      ],
+                      "crop": [
+                        "COMBO",
+                        {
+                          "default": "center"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale by multiplier",
+                  "inputs": {
+                    "required": {
+                      "multiplier": [
+                        "FLOAT",
+                        {
+                          "min": 0.01,
+                          "max": 8,
+                          "default": 1
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale longer dimension",
+                  "inputs": {
+                    "required": {
+                      "longer_size": [
+                        "INT",
+                        {
+                          "min": 0,
+                          "max": 16384,
+                          "default": 512
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale shorter dimension",
+                  "inputs": {
+                    "required": {
+                      "shorter_size": [
+                        "INT",
+                        {
+                          "min": 0,
+                          "max": 16384,
+                          "default": 512
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale width",
+                  "inputs": {
+                    "required": {
+                      "width": [
+                        "INT",
+                        {
+                          "min": 0,
+                          "max": 16384,
+                          "default": 512
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale height",
+                  "inputs": {
+                    "required": {
+                      "height": [
+                        "INT",
+                        {
+                          "min": 0,
+                          "max": 16384,
+                          "default": 512
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale total pixels",
+                  "inputs": {
+                    "required": {
+                      "megapixels": [
+                        "FLOAT",
+                        {
+                          "min": 0.01,
+                          "max": 16,
+                          "default": 1
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "match size",
+                  "inputs": {
+                    "required": {
+                      "match": [
+                        "IMAGE,MASK"
+                      ],
+                      "crop": [
+                        "COMBO",
+                        {
+                          "default": "center"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "scale to multiple",
+                  "inputs": {
+                    "required": {
+                      "multiple": [
+                        "INT",
+                        {
+                          "min": 1,
+                          "max": 16384,
+                          "default": 8
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "scale_method": [
+            "COMBO",
+            {
+              "default": "area"
+            }
+          ]
+        }
+      },
+      "output": [
+        "COMFY_MATCHTYPE_V3"
+      ]
+    },
+    "ResolutionSelector": {
+      "input": {
+        "required": {
+          "aspect_ratio": [
+            "COMBO",
+            {
+              "default": "1:1 (Square)"
+            }
+          ],
+          "megapixels": [
+            "FLOAT",
+            {
+              "min": 0.1,
+              "max": 16,
+              "default": 1
+            }
+          ],
+          "multiple": [
+            "INT",
+            {
+              "min": 8,
+              "max": 128,
+              "default": 8
+            }
+          ]
+        },
+        "optional": {
+          "preview": [
+            "RESOLUTION_PREVIEW"
+          ]
+        }
+      },
+      "output": [
+        "INT",
+        "INT"
+      ]
+    },
+    "SamplerCustom": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "add_noise": [
+            "BOOLEAN",
+            {
+              "default": true
+            }
+          ],
+          "noise_seed": [
+            "INT",
+            {
+              "min": 0,
+              "max": 18446744073709552000,
+              "default": 0
+            }
+          ],
+          "cfg": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 8
+            }
+          ],
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "sampler": [
+            "SAMPLER"
+          ],
+          "sigmas": [
+            "SIGMAS"
+          ],
+          "latent_image": [
+            "LATENT"
+          ]
+        }
+      },
+      "output": [
+        "LATENT",
+        "LATENT"
+      ]
+    },
+    "SamplerCustomAdvanced": {
+      "input": {
+        "required": {
+          "noise": [
+            "NOISE"
+          ],
+          "guider": [
+            "GUIDER"
+          ],
+          "sampler": [
+            "SAMPLER"
+          ],
+          "sigmas": [
+            "SIGMAS"
+          ],
+          "latent_image": [
+            "LATENT"
+          ]
+        }
+      },
+      "output": [
+        "LATENT",
+        "LATENT"
+      ]
+    },
+    "SaveImage": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE"
+          ],
+          "filename_prefix": [
+            "STRING",
+            {
+              "default": "ComfyUI"
+            }
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "SaveImageAdvanced": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE"
+          ],
+          "filename_prefix": [
+            "STRING",
+            {
+              "default": "ComfyUI"
+            }
+          ],
+          "format": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "png",
+                  "inputs": {
+                    "required": {
+                      "bit_depth": [
+                        "COMBO",
+                        {
+                          "default": "8-bit"
+                        }
+                      ],
+                      "input_color_space": [
+                        "COMBO",
+                        {
+                          "default": "sRGB"
+                        }
+                      ]
+                    },
+                    "optional": {
+                      "channels": [
+                        "COMBO",
+                        {
+                          "default": "auto"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "exr",
+                  "inputs": {
+                    "required": {
+                      "bit_depth": [
+                        "COMBO",
+                        {
+                          "default": "16-bit float"
+                        }
+                      ],
+                      "input_color_space": [
+                        "COMBO",
+                        {
+                          "default": "sRGB"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "avif",
+                  "inputs": {
+                    "required": {
+                      "bit_depth": [
+                        "COMBO",
+                        {
+                          "default": "auto"
+                        }
+                      ],
+                      "input_color_space": [
+                        "COMBO",
+                        {
+                          "default": "sRGB"
+                        }
+                      ],
+                      "crf": [
+                        "INT",
+                        {
+                          "min": 1,
+                          "max": 63,
+                          "default": 18
+                        }
+                      ],
+                      "save_mode": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "still images",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "animated",
+                              "inputs": {
+                                "required": {
+                                  "fps": [
+                                    "FLOAT",
+                                    {
+                                      "min": 0.01,
+                                      "max": 1000,
+                                      "default": 6
+                                    }
+                                  ],
+                                  "loop_count": [
+                                    "INT",
+                                    {
+                                      "min": 0,
+                                      "max": 1000,
+                                      "default": 0
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "SaveVideo": {
+      "input": {
+        "required": {
+          "video": [
+            "VIDEO"
+          ],
+          "filename_prefix": [
+            "STRING",
+            {
+              "default": "video/ComfyUI"
+            }
+          ],
+          "format": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "auto",
+                  "inputs": {
+                    "required": {
+                      "codec": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "auto",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "h264",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 51,
+                                                  "default": 18
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "key": "av1",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 63,
+                                                  "default": 24
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "key": "prores",
+                              "inputs": {
+                                "required": {}
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "mp4",
+                  "inputs": {
+                    "required": {
+                      "codec": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "auto",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "h264",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 51,
+                                                  "default": 18
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "key": "av1",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 63,
+                                                  "default": 24
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "mkv",
+                  "inputs": {
+                    "required": {
+                      "codec": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "auto",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "h264",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 51,
+                                                  "default": 18
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "key": "av1",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 63,
+                                                  "default": 24
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            },
+                            {
+                              "key": "prores",
+                              "inputs": {
+                                "required": {}
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "webm",
+                  "inputs": {
+                    "required": {
+                      "codec": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "auto",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "av1",
+                              "inputs": {
+                                "required": {},
+                                "optional": {
+                                  "encoding": [
+                                    "COMFY_DYNAMICCOMBO_V3",
+                                    {
+                                      "options": [
+                                        {
+                                          "key": "auto",
+                                          "inputs": {
+                                            "required": {}
+                                          }
+                                        },
+                                        {
+                                          "key": "re-encode",
+                                          "inputs": {
+                                            "required": {
+                                              "crf": [
+                                                "FLOAT",
+                                                {
+                                                  "min": 0,
+                                                  "max": 63,
+                                                  "default": 24
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "mov",
+                  "inputs": {
+                    "required": {
+                      "codec": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "prores",
+                              "inputs": {
+                                "required": {}
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "optional": {
+          "codec": [
+            "COMFY_DYNAMICCOMBO_V3",
+            {
+              "options": [
+                {
+                  "key": "auto",
+                  "inputs": {
+                    "required": {}
+                  }
+                },
+                {
+                  "key": "h264",
+                  "inputs": {
+                    "required": {},
+                    "optional": {
+                      "encoding": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "auto",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "re-encode",
+                              "inputs": {
+                                "required": {
+                                  "crf": [
+                                    "FLOAT",
+                                    {
+                                      "min": 0,
+                                      "max": 51,
+                                      "default": 18
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "av1",
+                  "inputs": {
+                    "required": {},
+                    "optional": {
+                      "encoding": [
+                        "COMFY_DYNAMICCOMBO_V3",
+                        {
+                          "options": [
+                            {
+                              "key": "auto",
+                              "inputs": {
+                                "required": {}
+                              }
+                            },
+                            {
+                              "key": "re-encode",
+                              "inputs": {
+                                "required": {
+                                  "crf": [
+                                    "FLOAT",
+                                    {
+                                      "min": 0,
+                                      "max": 63,
+                                      "default": 24
+                                    }
+                                  ]
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "key": "prores",
+                  "inputs": {
+                    "required": {}
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "output": [
+        "VIDEO"
+      ]
+    },
+    "TextEncodeQwenImage21": {
+      "input": {
+        "required": {
+          "clip": [
+            "CLIP"
+          ],
+          "prompt": [
+            "STRING"
+          ],
+          "negative_prompt": [
+            "STRING"
+          ],
+          "resolution": [
+            "INT",
+            {
+              "min": 0,
+              "max": 4096,
+              "default": 1024
+            }
+          ],
+          "images": [
+            "COMFY_AUTOGROW_V3"
+          ]
+        },
+        "optional": {
+          "vae": [
+            "VAE"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING",
+        "CONDITIONING",
+        "LATENT"
+      ]
+    },
+    "TrimVideoLatent": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT"
+          ],
+          "trim_amount": [
+            "INT",
+            {
+              "min": 0,
+              "max": 99999,
+              "default": 0
+            }
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "UNETLoader": {
+      "input": {
+        "required": {
+          "unet_name": [
+            "STRING"
+          ],
+          "weight_dtype": [
+            [
+              "default",
+              "fp8_e4m3fn",
+              "fp8_e4m3fn_fast",
+              "fp8_e5m2"
+            ]
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "UnetLoaderGGUF": {
+      "input": {
+        "required": {
+          "unet_name": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "VAEDecode": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT"
+          ],
+          "vae": [
+            "VAE"
+          ]
+        }
+      },
+      "output": [
+        "IMAGE"
+      ]
+    },
+    "VAEDecodeAudio": {
+      "input": {
+        "required": {
+          "samples": [
+            "LATENT"
+          ],
+          "vae": [
+            "VAE"
+          ]
+        }
+      },
+      "output": [
+        "AUDIO"
+      ]
+    },
+    "VAEEncode": {
+      "input": {
+        "required": {
+          "pixels": [
+            "IMAGE"
+          ],
+          "vae": [
+            "VAE"
+          ]
+        }
+      },
+      "output": [
+        "LATENT"
+      ]
+    },
+    "VAELoader": {
+      "input": {
+        "required": {
+          "vae_name": [
+            "STRING"
+          ]
+        }
+      },
+      "output": [
+        "VAE"
+      ]
+    },
+    "VHS_VideoCombine": {
+      "input": {
+        "required": {
+          "images": [
+            "IMAGE"
+          ],
+          "frame_rate": [
+            "FLOAT",
+            {
+              "min": 1,
+              "default": 8
+            }
+          ],
+          "loop_count": [
+            "INT",
+            {
+              "min": 0,
+              "max": 100,
+              "default": 0
+            }
+          ],
+          "filename_prefix": [
+            "STRING",
+            {
+              "default": "AnimateDiff"
+            }
+          ],
+          "format": [
+            [
+              "image/gif",
+              "image/webp",
+              "video/ProRes",
+              "video/16bit-png",
+              "video/webm",
+              "video/8bit-png",
+              "video/h265-mp4",
+              "video/ffmpeg-gif",
+              "video/ffv1-mkv",
+              "video/av1-webm",
+              "video/h264-mp4",
+              "video/nvenc_hevc-mp4",
+              "video/nvenc_h264-mp4",
+              "video/nvenc_av1-mp4"
+            ]
+          ],
+          "pingpong": [
+            "BOOLEAN",
+            {
+              "default": false
+            }
+          ],
+          "save_output": [
+            "BOOLEAN",
+            {
+              "default": true
+            }
+          ]
+        },
+        "optional": {
+          "audio": [
+            "STRING"
+          ],
+          "meta_batch": [
+            "VHS_BatchManager"
+          ],
+          "vae": [
+            "VAE"
+          ]
+        }
+      },
+      "output": [
+        "VHS_FILENAMES"
+      ]
+    },
+    "WanAnimate2Cache": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "device": [
+            "COMBO",
+            {
+              "default": "cpu"
+            }
+          ],
+          "dtype": [
+            "COMBO",
+            {
+              "default": "default"
+            }
+          ]
+        }
+      },
+      "output": [
+        "MODEL"
+      ]
+    },
+    "WanAnimate2ToVideo": {
+      "input": {
+        "required": {
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "vae": [
+            "VAE"
+          ],
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 832
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 480
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 1,
+              "max": 16384,
+              "default": 81
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ],
+          "video_frame_offset": [
+            "INT",
+            {
+              "min": 0,
+              "max": 16384,
+              "default": 0
+            }
+          ],
+          "pose_strength": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 10,
+              "default": 1
+            }
+          ],
+          "pose_start_percent": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1,
+              "default": 0
+            }
+          ],
+          "pose_end_percent": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1,
+              "default": 1
+            }
+          ],
+          "reference_image_strength": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 10,
+              "default": 1
+            }
+          ]
+        },
+        "optional": {
+          "reference_image": [
+            "IMAGE"
+          ],
+          "pose_video": [
+            "IMAGE"
+          ],
+          "clip_vision_output": [
+            "CLIP_VISION_OUTPUT"
+          ],
+          "positive_pose": [
+            "CONDITIONING"
+          ],
+          "clip_vision_output_pose": [
+            "CLIP_VISION_OUTPUT"
+          ],
+          "continue_motion": [
+            "IMAGE"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING",
+        "CONDITIONING",
+        "LATENT",
+        "INT",
+        "INT",
+        "INT"
+      ]
+    },
+    "WanImageToVideo": {
+      "input": {
+        "required": {
+          "positive": [
+            "CONDITIONING"
+          ],
+          "negative": [
+            "CONDITIONING"
+          ],
+          "vae": [
+            "VAE"
+          ],
+          "width": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 832
+            }
+          ],
+          "height": [
+            "INT",
+            {
+              "min": 16,
+              "max": 16384,
+              "default": 480
+            }
+          ],
+          "length": [
+            "INT",
+            {
+              "min": 1,
+              "max": 16384,
+              "default": 81
+            }
+          ],
+          "batch_size": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 1
+            }
+          ]
+        },
+        "optional": {
+          "clip_vision_output": [
+            "CLIP_VISION_OUTPUT"
+          ],
+          "start_image": [
+            "IMAGE"
+          ],
+          "ref_pad_image": [
+            "IMAGE"
+          ]
+        }
+      },
+      "output": [
+        "CONDITIONING",
+        "CONDITIONING",
+        "LATENT"
+      ]
+    },
+    "pi-Flow Scheduler": {
+      "input": {
+        "required": {
+          "model": [
+            "MODEL"
+          ],
+          "steps": [
+            "INT",
+            {
+              "min": 1,
+              "max": 4096,
+              "default": 4
+            }
+          ],
+          "min_raw_t": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1,
+              "default": 0
+            }
+          ],
+          "max_raw_t": [
+            "FLOAT",
+            {
+              "min": 0,
+              "max": 1,
+              "default": 1
+            }
+          ],
+          "final_step_size_scale": [
+            "FLOAT",
+            {
+              "min": 0.01,
+              "max": 10,
+              "default": 1
+            }
+          ]
+        }
+      },
+      "output": [
+        "SIGMAS"
+      ]
+    }
+  }
+}

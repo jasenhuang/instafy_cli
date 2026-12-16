@@ -1,0 +1,198 @@
+{
+  "name": "minimax_h3_director_v2v",
+  "kind": "video",
+  "description": "同步自 minimax_h3_director/minimax_h3_director_v2v.json",
+  "source": "minimax_h3_director/minimax_h3_director_v2v.json",
+  "syncedAt": "2026-12-14T08:41:30.976Z",
+  "bindings": {
+    "output": [
+      "7",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "5",
+      "global_prompt"
+    ],
+    "seed": [
+      "5",
+      "seed"
+    ],
+    "steps": [
+      "5",
+      "steps"
+    ],
+    "cfg": [
+      "5",
+      "cfg"
+    ],
+    "fps": [
+      "5",
+      "frame_rate"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "MiniMax H3 UNET"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIP (minimax / Qwen3-VL)"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      },
+      "_meta": {
+        "title": "Video VAE"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+      },
+      "_meta": {
+        "title": "Audio VAE"
+      }
+    },
+    "5": {
+      "class_type": "MiniMaxH3Director",
+      "inputs": {
+        "task_type": "v2v — 视频转视频(Video to Video)",
+        "global_prompt": "Keep the scene from <Video 1>. Soft cinematic relight, gentle camera push-in, light rain. Preserve subject identity and framing. Audio: soft rain and distant city ambience. No text or logos.",
+        "bd_grp_sample": "采样设置",
+        "cfg": 1,
+        "seed": 42,
+        "frame_rate": 24,
+        "width": 864,
+        "height": 480,
+        "ref_max_size": 864,
+        "total_frames": 124,
+        "timeline_data": "{\"version\":4,\"editMode\":\"global\",\"timelineMode\":\"video\",\"totalFrames\":124,\"frameRate\":24,\"width\":864,\"height\":480,\"refMaxSize\":864,\"output\":{\"mode\":\"fixed\",\"aspectRatio\":\"自定义\",\"megapixels\":0.4,\"multiple\":32,\"longEdge\":864,\"width\":864,\"height\":480,\"maxExportFrames\":0,\"exportMode\":\"all\",\"audioMode\":\"generate\",\"exportSourceImages\":false,\"exportPreFaceRefine\":false,\"refImageSize\":\"match\",\"continuityEnabled\":false,\"continuityOverlapFrames\":5,\"continuityMode\":\"guide\",\"continuityRedraw\":0.1,\"continuityKeepTail\":true},\"videoClips\":[],\"video\":{\"fileName\":\"\",\"videoFile\":\"\",\"subfolder\":\"\",\"type\":\"input\",\"frames\":[],\"frameMap\":[],\"deletedSourceRanges\":[],\"sourceFrameCount\":124,\"width\":0,\"height\":0,\"storageWidth\":864,\"storageHeight\":480},\"global\":{\"taskType\":\"v2v — 视频转视频(Video to Video)\",\"prompt\":\"Keep the scene from <Video 1>. Soft cinematic relight, gentle camera push-in, light rain. Preserve subject identity and framing. Audio: soft rain and distant city ambience. No text or logos.\",\"refs\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"continuousReference\":false,\"genImage\":{\"imageFile\":\"\"},\"refAudios\":[],\"refVideos\":[],\"commonEnabled\":false,\"commonCollapsed\":false},\"segments\":[{\"id\":\"s0\",\"start\":0,\"length\":124,\"frameCount\":124,\"durationSec\":5,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refAudios\":[],\"refVideos\":[]}],\"gen\":{\"defaultFrameCount\":124},\"runSelectEnabled\":false,\"runSelection\":[],\"liveTaePreview\":false,\"batchDetailMode\":\"solo\",\"videoWorkspaces\":{\"v2v\":{\"selectedIndex\":0,\"currentFrame\":0,\"editMode\":\"global\",\"runSelectEnabled\":false,\"runSelection\":[],\"totalFrames\":124,\"frameRate\":24,\"storageWidth\":864,\"storageHeight\":480,\"segments\":[{\"id\":\"s0\",\"start\":0,\"length\":124,\"frameCount\":124,\"durationSec\":5,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refAudios\":[],\"refVideos\":[]}],\"video\":{\"fileName\":\"\",\"videoFile\":\"\",\"subfolder\":\"\",\"type\":\"input\",\"frames\":[],\"frameMap\":[],\"deletedSourceRanges\":[],\"sourceFrameCount\":0,\"width\":0,\"height\":0,\"storageWidth\":864,\"storageHeight\":480},\"videoClips\":[],\"globalCommon\":{\"commonEnabled\":false,\"commonCollapsed\":false,\"prompt\":\"Keep the scene from <Video 1>. Soft cinematic relight, gentle camera push-in, light rain. Preserve subject identity and framing. Audio: soft rain and distant city ambience. No text or logos.\",\"refs\":[],\"refAudios\":[],\"refVideos\":[]}}}}",
+        "i2v_groups": "高级采样 Advanced",
+        "r2v_groups": 25,
+        "semantic_bridge": "res_multistep",
+        "selflift": "simple",
+        "refine": 12,
+        "face_refine": 3,
+        "bd_grp_advanced": false,
+        "steps": false,
+        "sampler": false,
+        "scheduler": true,
+        "shift_video": false,
+        "shift_audio": false,
+        "bd_grp_perf": "",
+        "model": [
+          "1",
+          0
+        ],
+        "video_vae": [
+          "3",
+          0
+        ],
+        "audio_vae": [
+          "4",
+          0
+        ],
+        "clip": [
+          "2",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "6": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": [
+          "5",
+          2
+        ],
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
+        "images": [
+          "5",
+          0
+        ],
+        "audio": [
+          "5",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "CreateVideo"
+      }
+    },
+    "7": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/MiniMaxH3_Director_v2v",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "6",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "8": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "5",
+          5
+        ]
+      },
+      "_meta": {
+        "title": "Director 运行报告"
+      }
+    },
+    "9": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "5",
+          2
+        ]
+      },
+      "_meta": {
+        "title": "fps"
+      }
+    },
+    "10": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "5",
+          3
+        ]
+      },
+      "_meta": {
+        "title": "frame_count"
+      }
+    }
+  }
+}

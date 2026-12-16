@@ -1,0 +1,212 @@
+{
+  "profile": "pi-H3/pi_h3_i2v.json",
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "type": "minimax",
+        "device": "default"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+      }
+    },
+    "5": {
+      "class_type": "Load LakonLab Adapter",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "adapter_name": "pi_h3_2step_dwd_adapter_int8_convrot.safetensors",
+        "adapter_strength": 1.0
+      }
+    },
+    "6": {
+      "class_type": "MiniMaxH3SigmaShift",
+      "inputs": {
+        "model": [
+          "5",
+          0
+        ],
+        "shift_video": 12.0,
+        "shift_audio": 3.0
+      }
+    },
+    "7": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "8": {
+      "class_type": "MiniMaxH3ImageToVideo",
+      "inputs": {
+        "first_frame": [
+          "7",
+          0
+        ],
+        "clip": [
+          "2",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ],
+        "prompt": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "width": 864,
+        "height": 480,
+        "length": 124
+      }
+    },
+    "9": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "6",
+          0
+        ],
+        "conditioning": [
+          "8",
+          0
+        ]
+      }
+    },
+    "10": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 42
+      }
+    },
+    "11": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      }
+    },
+    "12": {
+      "class_type": "pi-Flow Scheduler",
+      "inputs": {
+        "model": [
+          "6",
+          0
+        ],
+        "steps": 2,
+        "min_raw_t": 0.0,
+        "max_raw_t": 0.93,
+        "final_step_size_scale": 0.6
+      }
+    },
+    "13": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "10",
+          0
+        ],
+        "guider": [
+          "9",
+          0
+        ],
+        "sampler": [
+          "11",
+          0
+        ],
+        "sigmas": [
+          "12",
+          0
+        ],
+        "latent_image": [
+          "8",
+          1
+        ]
+      }
+    },
+    "14": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "13",
+          0
+        ]
+      }
+    },
+    "15": {
+      "class_type": "DWD Decode",
+      "inputs": {
+        "samples": [
+          "13",
+          0
+        ]
+      }
+    },
+    "16": {
+      "class_type": "VAEDecodeAudio",
+      "inputs": {
+        "samples": [
+          "14",
+          1
+        ],
+        "vae": [
+          "4",
+          0
+        ]
+      }
+    },
+    "17": {
+      "class_type": "VHS_VideoCombine",
+      "inputs": {
+        "images": [
+          "15",
+          0
+        ],
+        "audio": [
+          "16",
+          0
+        ],
+        "frame_rate": 24.0,
+        "loop_count": 0,
+        "filename_prefix": "novel_colab/test",
+        "format": "video/h264-mp4",
+        "pingpong": false,
+        "save_output": true
+      }
+    }
+  },
+  "models": [
+    "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+    "loras/pi_h3_2step_dwd_adapter_int8_convrot.safetensors",
+    "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "vae/minimax_h3_audio_vae_fp32.safetensors",
+    "vae/minimax_h3_video_vae_fp16.safetensors"
+  ],
+  "nodes": [
+    "ComfyUI-VideoHelperSuite",
+    "ComfyUI-piFlow"
+  ],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。",
+    "使用已评审的两步 DWD 可移植链路（864×480、124 帧），不保留超分后 DWD 解码或附加 LoRA；Steppe 可通过公共脚本选择 pi_h3_i2v_steppe 或 pi_h3_r2v_steppe 配置。"
+  ],
+  "source_sha256": "7bd226b6bd676b729bd78ee8ee398a9e23b73b0b2d5870ea5f9224fbe6a2b00f"
+}

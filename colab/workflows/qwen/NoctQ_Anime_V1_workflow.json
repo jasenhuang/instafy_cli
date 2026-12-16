@@ -1,0 +1,226 @@
+{
+  "profile": "qwen/NoctQ_Anime_V1_workflow.json",
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "NoctQA_V1_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    "4": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "negative_prompt": "",
+        "resolution": 1024,
+        "clip": [
+          "2",
+          0
+        ],
+        "images.image_1": [
+          "13",
+          0
+        ],
+        "images.image_2": [
+          "14",
+          0
+        ],
+        "images.image_3": [
+          "15",
+          0
+        ],
+        "images.image_4": [
+          "16",
+          0
+        ],
+        "images.image_5": [
+          "17",
+          0
+        ],
+        "images.image_6": [
+          "18",
+          0
+        ],
+        "images.image_7": [
+          "19",
+          0
+        ],
+        "images.image_8": [
+          "20",
+          0
+        ],
+        "images.image_9": [
+          "21",
+          0
+        ],
+        "images.image_10": [
+          "22",
+          0
+        ]
+      }
+    },
+    "5": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      }
+    },
+    "6": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": [
+          "24",
+          0
+        ],
+        "cfg": [
+          "23",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "4",
+          0
+        ],
+        "negative": [
+          "4",
+          1
+        ],
+        "latent_image": [
+          "5",
+          0
+        ]
+      }
+    },
+    "7": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "6",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "images": [
+          "7",
+          0
+        ]
+      }
+    },
+    "13": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "14": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "15": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "16": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "17": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "18": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "19": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "20": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "21": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "22": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "23": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      }
+    },
+    "24": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      }
+    }
+  },
+  "models": [
+    "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+    "unet/NoctQA_V1_int8_convrot.safetensors",
+    "vae/qwen_image_2.1_vae_bf16.safetensors"
+  ],
+  "nodes": [],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。"
+  ],
+  "source_sha256": "4b3423f0c8618a293c74ceab7ac814913935d8db8b38810a757e0bdb1cb7e476"
+}

@@ -1,0 +1,17 @@
+{
+  "files": {
+    "graph.json": {
+      "bytes": 2516,
+      "sha256": "39367efe89a1c7077afafa58d5478778d249eb154f8eaec745ed98d8f1df3f11"
+    },
+    "sources.json": {
+      "bytes": 506,
+      "sha256": "fcb5e03954203ed21a9946cf178a7d247ea2e32b675517d12898343e747db1c5"
+    },
+    "task.json": {
+      "bytes": 386,
+      "sha256": "822d3090075650638316a8e0bd93f60402963decd840946ba68b4e8fcc42a68f"
+    }
+  },
+  "schema_version": 1
+}

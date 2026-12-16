@@ -1,0 +1,514 @@
+{
+  "name": "minimax_h3_r2v",
+  "kind": "video",
+  "description": "同步自 minimax_h3/minimax_h3_r2v.json",
+  "source": "minimax_h3/minimax_h3_r2v.json",
+  "syncedAt": "2026-12-14T08:41:30.970Z",
+  "bindings": {
+    "output": [
+      "92",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "138",
+      "value"
+    ],
+    "width": [
+      "179",
+      "width"
+    ],
+    "height": [
+      "179",
+      "height"
+    ],
+    "seed": [
+      "129",
+      "noise_seed"
+    ],
+    "steps": [
+      "144",
+      "value"
+    ],
+    "fps": [
+      "181",
+      "value"
+    ],
+    "seconds": [
+      "132",
+      "value"
+    ],
+    "image1": [
+      "137",
+      "image"
+    ],
+    "video1": [
+      "156",
+      "file"
+    ]
+  },
+  "graph": {
+    "92": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/MiniMax_H3",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "130",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "119": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "120": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "121": {
+      "class_type": "VAEDecodeAudio",
+      "inputs": {
+        "samples": [
+          "183",
+          1
+        ],
+        "vae": [
+          "120",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecodeAudio"
+      }
+    },
+    "122": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "184",
+          0
+        ],
+        "vae": [
+          "119",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "123": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "res_multistep"
+      },
+      "_meta": {
+        "title": "KSamplerSelect"
+      }
+    },
+    "124": {
+      "class_type": "BasicScheduler",
+      "inputs": {
+        "scheduler": "simple",
+        "steps": [
+          "142",
+          0
+        ],
+        "denoise": 1,
+        "model": [
+          "127",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "BasicScheduler"
+      }
+    },
+    "125": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "129",
+          0
+        ],
+        "guider": [
+          "126",
+          0
+        ],
+        "sampler": [
+          "123",
+          0
+        ],
+        "sigmas": [
+          "124",
+          0
+        ],
+        "latent_image": [
+          "136",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "SamplerCustomAdvanced"
+      }
+    },
+    "126": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "145",
+          0
+        ],
+        "conditioning": [
+          "136",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "BasicGuider"
+      }
+    },
+    "127": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "128": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "129": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 615760242876626
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "130": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": [
+          "181",
+          0
+        ],
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
+        "images": [
+          "122",
+          0
+        ],
+        "audio": [
+          "121",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "CreateVideo"
+      }
+    },
+    "131": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "max(5, round(a * 24)) + (5 - (max(5, round(a * 24)) % 17)) % 17",
+        "values.a": [
+          "132",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ComfyMathExpression"
+      }
+    },
+    "132": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 10
+      },
+      "_meta": {
+        "title": "instafy:seconds"
+      }
+    },
+    "136": {
+      "class_type": "MiniMaxH3ReferenceToVideo",
+      "inputs": {
+        "prompt": [
+          "138",
+          0
+        ],
+        "width": [
+          "179",
+          0
+        ],
+        "height": [
+          "179",
+          1
+        ],
+        "length": [
+          "131",
+          1
+        ],
+        "ref_image_size": "match",
+        "clip": [
+          "128",
+          0
+        ],
+        "vae": [
+          "119",
+          0
+        ],
+        "audio_vae": [
+          "120",
+          0
+        ],
+        "ref_images.ref_image_0": [
+          "137",
+          0
+        ],
+        "ref_videos.ref_video_0": [
+          "173",
+          0
+        ],
+        "ref_video_audios.ref_video_audio_0": [
+          "173",
+          2
+        ]
+      },
+      "_meta": {
+        "title": "MiniMaxH3ReferenceToVideo"
+      }
+    },
+    "137": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "Qwen_image_2.1_00036.png"
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "138": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "人物：\n人物的长相、发型、妆容、服装穿搭和配饰全部严格按照<Picture 1>参考图，全程保持一致，不要改变造型。\n\n场景：\n场景是一个城市高档住宅小区的户外广场。\n\n• 背景： 几栋白色的超高层住宅楼，蓝天上飘着白云。\n• 地面： 浅灰色的大块石材铺地。\n• 周围： 有景观树木和灌木绿化，还有一条长方形的景观水池；远处有零星的路人走动，还有一辆蓝色的小推车。\n\n光线：\n白天自然光，光线柔和，有风，把人物的长发吹起来。\n\n机位：\n人物画面右侧的那只手臂向前伸直，拿着手机自拍，这只手臂会出现在画面右侧边缘。竖屏，手持，有真实的走动晃动感，全程一镜到底。\n\n分镜\n段落1｜0.00–2.30秒｜超低角度仰拍，慢慢升到正面\n\n• 0.00–0.50秒： 镜头放在很低的位置往上仰拍，画面上半部分是蓝天和高楼。人物仰着头，脸转向画面右侧看向远处，长发被风吹起。\n• 0.50–0.90秒： 镜头慢慢往上抬，人物的下巴放低，头开始转回来，背景里的高楼往画面上方移出去。\n• 0.90–1.30秒： 镜头升到人物胸口的高度，画面变成平视略带仰角，背景换成小区广场、绿化和水池。人物的脸转向镜头。\n• 1.30–2.30秒： 人物正面看着镜头，头微微歪着，表情平静，长发被风吹动。画面左侧的那只手叉在腰上，右侧手臂伸直拿着手机，身体随着脚步轻轻晃动。\n\n段落2｜2.30–2.80秒｜镜头倾斜下摇\n\n• 2.30–2.50秒： 人物低下头、视线移开，镜头开始顺时针倾斜。\n• 2.50–2.80秒： 镜头一边倾斜一边往下摇，拍到人物的肩膀到腰部，脸移出画面上方，最后停在倾斜约25°的角度。\n\n段落3｜2.80–7.30秒｜倾斜机位，肩膀到腰部的画面\n\n• 2.80–4.00秒： 画面固定成倾斜约25°的构图，拍人物的肩膀到腰部，画面右上角露出一点长发。画面左侧的那只手放在腰间，身体随音乐轻轻左右摆动。\n• 4.00–5.20秒： 放在腰间的手轻轻拉了一下腰部的衣服边，身体继续轻微摆动，背景里的地砖和水池边缘随着晃动。\n• 5.20–6.13秒： 保持这个姿势和构图，身体轻轻扭动，镜头有轻微的手持晃动。\n• 6.13–7.30秒（补充）： 镜头保持倾斜机位，人物继续随节奏轻轻摆动，手还放在腰间。\n\n段落4｜7.30–10.00秒（补充）｜镜头摆正回到脸部\n\n• 7.30–8.20秒： 镜头逆时针摆正，同时往上抬，回到胸口的高度，人物的脸重新进入画面。\n• 8.20–9.20秒： 人物看着镜头，头微微歪着，长发被风吹动，表情平静。\n• 9.20–10.00秒： 人物保持看着镜头，嘴角轻轻扬起，定格收尾。\n\n风格：\n自然柔光、皮肤哑光细腻不反油、肤色白皙。白天的户外自然光，色调清透明亮、柔和，有真实的风吹头发和手持晃动。\n\n音频：\n全程是背景音乐，2.30秒镜头开始倾斜下摇的地方卡在节拍上。"
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "142": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "146",
+          0
+        ],
+        "on_false": [
+          "143",
+          0
+        ],
+        "on_true": [
+          "144",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "If/Else Switch (Steps)"
+      }
+    },
+    "143": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      },
+      "_meta": {
+        "title": "Int (Full)"
+      }
+    },
+    "144": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 6
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "145": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "pika_h3_flex_ref2va_comfy_bf16.safetensors",
+        "strength_model": 1,
+        "model": [
+          "151",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "146": {
+      "class_type": "PrimitiveBoolean",
+      "inputs": {
+        "value": true
+      },
+      "_meta": {
+        "title": "Boolean (Enable Lightning LoRA)"
+      }
+    },
+    "151": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX_MMH3-V5-ref2va.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "127",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "156": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": ""
+      },
+      "_meta": {
+        "title": "instafy:video1"
+      }
+    },
+    "172": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "156",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "GetVideoComponents"
+      }
+    },
+    "173": {
+      "class_type": "H3VideoFit",
+      "inputs": {
+        "mode": "trim tail (default)",
+        "max_frames": 150,
+        "fps": [
+          "172",
+          2
+        ],
+        "images": [
+          "172",
+          0
+        ],
+        "audio": [
+          "172",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "fit video1"
+      }
+    },
+    "179": {
+      "class_type": "InstafySize",
+      "inputs": {
+        "width": 736,
+        "height": 1280
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "181": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 24
+      },
+      "_meta": {
+        "title": "instafy:fps"
+      }
+    },
+    "182": {
+      "class_type": "MinimaxH3LatentUpscaler3D",
+      "inputs": {
+        "latent": [
+          "183",
+          0
+        ],
+        "model_name": "scale by multiplier",
+        "mode": 1.5,
+        "align": 32,
+        "device": "cuda",
+        "precision": "fp16"
+      },
+      "_meta": {
+        "title": "MinimaxH3LatentUpscaler3D"
+      }
+    },
+    "183": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "125",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LTXVSeparateAVLatent"
+      }
+    },
+    "184": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": false,
+        "on_false": [
+          "125",
+          0
+        ],
+        "on_true": [
+          "182",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:upscaler"
+      }
+    }
+  }
+}

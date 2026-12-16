@@ -1,0 +1,349 @@
+{
+  "name": "minimax_h3_regenerate_2k",
+  "kind": "video",
+  "description": "同步自 minimax_h3/minimax_h3_regenerate_2k.json",
+  "source": "minimax_h3/minimax_h3_regenerate_2k.json",
+  "syncedAt": "2026-11-18T06:40:12.228Z",
+  "bindings": {
+    "output": [
+      "22",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "10",
+      "value"
+    ],
+    "width": [
+      "11",
+      "width"
+    ],
+    "height": [
+      "11",
+      "height"
+    ],
+    "seed": [
+      "17",
+      "noise_seed"
+    ],
+    "fps": [
+      "21",
+      "fps"
+    ],
+    "video1": [
+      "1",
+      "file"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": "把H3出的768P草稿放这里.mp4"
+      },
+      "_meta": {
+        "title": "instafy:video1"
+      }
+    },
+    "2": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "1",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "拆成图像帧"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      },
+      "_meta": {
+        "title": "H3 视频 VAE"
+      }
+    },
+    "4": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "2",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "草稿帧 → 潜空间"
+      }
+    },
+    "5": {
+      "class_type": "MinimaxH3LatentUpscaler3D",
+      "inputs": {
+        "latent": [
+          "4",
+          0
+        ],
+        "model_name": "target dimensions",
+        "mode": 2560,
+        "align": 1440,
+        "device": 32,
+        "precision": "cuda"
+      },
+      "_meta": {
+        "title": "② 潜空间放大到 2560×1440 (LBH)"
+      }
+    },
+    "6": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "H3 底模 (fl2va int8)"
+      }
+    },
+    "7": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+        "strength_model": 1,
+        "model": [
+          "6",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Open-H3 精修 LoRA (rank128)"
+      }
+    },
+    "8": {
+      "class_type": "MiniMaxH3MemoryEfficientSolAttentionPatch",
+      "inputs": {
+        "enabled": true,
+        "tau": 1.3,
+        "min_tokens": 4096,
+        "strict": false,
+        "thresh_type": "diag",
+        "int8_qk": false,
+        "int8_pv": false,
+        "sink_conditioning": "exact_kv",
+        "dense_blocks": "",
+        "model": [
+          "7",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Sol-Attn 稀疏注意力（2K 必开）"
+      }
+    },
+    "9": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "文本编码器"
+      }
+    },
+    "10": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "在这里写这段视频的内容描述（和生成草稿时用的提示词一致最好）"
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "11": {
+      "class_type": "MiniMaxH3ImageToVideo",
+      "inputs": {
+        "prompt": [
+          "10",
+          0
+        ],
+        "width": 2560,
+        "height": 1440,
+        "length": 124,
+        "clip": [
+          "9",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "12": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "11",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "取出空音频潜空间"
+      }
+    },
+    "13": {
+      "class_type": "LTXVConcatAVLatent",
+      "inputs": {
+        "video_latent": [
+          "5",
+          0
+        ],
+        "audio_latent": [
+          "12",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "视频+音频 合并"
+      }
+    },
+    "14": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "8",
+          0
+        ],
+        "conditioning": [
+          "11",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "CFG=1 引导"
+      }
+    },
+    "15": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      },
+      "_meta": {
+        "title": "采样器 euler"
+      }
+    },
+    "16": {
+      "class_type": "ManualSigmas",
+      "inputs": {
+        "sigmas": "0.909375, 0.857143, 0.666667, 0.0"
+      },
+      "_meta": {
+        "title": "3 步 sigma（官方值）"
+      }
+    },
+    "17": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 1766580932
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "18": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "17",
+          0
+        ],
+        "guider": [
+          "14",
+          0
+        ],
+        "sampler": [
+          "15",
+          0
+        ],
+        "sigmas": [
+          "16",
+          0
+        ],
+        "latent_image": [
+          "13",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "③ 三步精修采样"
+      }
+    },
+    "19": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "18",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "拆出精修后的视频潜空间"
+      }
+    },
+    "20": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "19",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAE 解码"
+      }
+    },
+    "21": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": 24,
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "codec": "none",
+        "images": [
+          "20",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:fps"
+      }
+    },
+    "22": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/OpenH3_Regenerate2K",
+        "format": "mp4",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "21",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "保存 2K 成片"
+      }
+    }
+  }
+}

@@ -1,0 +1,208 @@
+{
+  "name": "qwen_image_2_1_t2i",
+  "kind": "image",
+  "description": "同步自 qwen/qwen_image_2_1_t2i.json",
+  "source": "qwen/qwen_image_2_1_t2i.json",
+  "syncedAt": "2026-12-14T08:41:31.007Z",
+  "bindings": {
+    "output": [
+      "461",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "471",
+      "prompt"
+    ],
+    "negative": [
+      "471",
+      "negative_prompt"
+    ],
+    "seed": [
+      "476",
+      "seed"
+    ],
+    "steps": [
+      "479",
+      "value"
+    ],
+    "cfg": [
+      "481",
+      "value"
+    ]
+  },
+  "graph": {
+    "461": {
+      "class_type": "SaveImageAdvanced",
+      "inputs": {
+        "filename_prefix": "Qwen_image_2.1",
+        "format": "png",
+        "format.bit_depth": "8-bit",
+        "format.input_color_space": "sRGB",
+        "format.channels": "auto",
+        "images": [
+          "475",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImageAdvanced"
+      }
+    },
+    "470": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "qwen-image-2.1-turbo-Q8_0.gguf"
+      },
+      "_meta": {
+        "title": "UnetLoaderGGUF"
+      }
+    },
+    "471": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "20岁的东亚女性。女性在床上屈腿侧坐，上身向画面右侧前倾。近处的大腿占据左下方大片区域，脸部位于右上方。\n\n人物・表情：\n小巧尖细的下巴、圆润的脸颊、棕色的大眼睛。注视镜头，微微张开带光泽的淡粉色嘴唇。长长的浅棕色头发垂落在胸前与背后。薄薄的刘海与柔和的波浪，头发左侧边缘有琥珀色逆光。肌肤明亮，保留粉调，面部正面柔和均匀。肩部与大腿有温暖的光泽。\n\n服装・姿势：\n淡香槟粉色的光泽缎面细肩带吊带睡裙，深V领口，裙摆处细密的白色蕾丝。细金链上挂着小巧的透明吊坠。双臂向前垂下，身体重量压在床上，画面右侧的前臂与从左侧斜伸而出的前臂朝向近处。双手位于右端附近，部分在画面外。双腿向左下方弯曲。\n\n背景・光线：\n淡色针织床罩与枕头从近处向右后方延伸。左后方昏暗的床头柜上有暖色灯罩的台灯、白色花朵和两盏小灯。\n\n构图・相机：\n从靠近床的位置略微俯视的竖构图。以斜侧正面捕捉前倾的身体，膝盖与大腿被放大，脚尖被裁切。\n\n质感・风格：\n3d cg风格，以暖色室内灯光为背景，面部柔和明亮的照片。肌肤细微的反光与缎面的光泽、背景的柔和虚化、较低的局部对比度",
+        "negative_prompt": "",
+        "resolution": 1024,
+        "clip": [
+          "472",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "472": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "473": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "474": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": [
+          "483",
+          0
+        ],
+        "height": [
+          "483",
+          1
+        ],
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "475": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "476",
+          0
+        ],
+        "vae": [
+          "473",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "476": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 966644058977975,
+        "steps": [
+          "479",
+          0
+        ],
+        "cfg": [
+          "481",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "484",
+          0
+        ],
+        "positive": [
+          "471",
+          0
+        ],
+        "negative": [
+          "471",
+          1
+        ],
+        "latent_image": [
+          "474",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "479": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "481": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "483": {
+      "class_type": "ResolutionSelector",
+      "inputs": {
+        "aspect_ratio": "9:16 (Portrait Widescreen)",
+        "megapixels": 1,
+        "multiple": 8
+      },
+      "_meta": {
+        "title": "ResolutionSelector"
+      }
+    },
+    "484": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+        "strength_model": 0.75,
+        "model": [
+          "470",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    }
+  }
+}

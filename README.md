@@ -86,8 +86,8 @@ instafy status 3f1c0d2e --wait --json --timeout 600
   "defaults": {
     "image": "qwen_image_2_1_t2i",
     "imageRef": "qwen_image_2_1_image_edit",
-    "video": "minimax_h3_i2v",
-    "videoRef": "minimax_h3_i2v"
+    "video": "minimax_h3_r2v",
+    "videoRef": "minimax_h3_r2v"
   }
 }
 ```
@@ -112,9 +112,9 @@ instafy status 3f1c0d2e --wait --json --timeout 600
 | --- | --- | --- |
 | 文生图 | `qwen_image_2_1_t2i` | `--negative --steps --cfg --seed` |
 | 改图（带 `--ref`） | `qwen_image_2_1_image_edit` | `--negative --width --height --steps --cfg --seed`（最多 10 张参考图） |
-| 视频 | `minimax_h3_i2v`（需 `--ref`） | `--seconds --fps --steps --seed` |
+| 视频 | `minimax_h3_r2v` | `--seconds --fps --steps --seed`（最多 9 张参考图 + 3 个参考视频 + 3 个参考音频） |
 
-`minimax_h3_i2v` 不带 `--ref` 时会剪掉参考槽，这类工作流剪完通常跑不通（会提示输出节点被牵连删除），不会退到 Wan。想在无参考图时跑纯文生视频，用 `--workflow wan2_2_14B_t2v`（或把 `defaults.video` 改成它）。想用 `minimax_h3_r2v`（参考图生视频）把 `defaults.videoRef` 改成 `"minimax_h3_r2v"`。
+`minimax_h3_r2v` 的 `ref_images` / `ref_videos` / `ref_audios` 本身是可选的：不带 `--ref` 也能提交（槽位会被剪掉）；带 `--ref` 时按顺序填 `ref_image_0..8`，`--ref-video` 填 `ref_videos.ref_video_0..2`（送进该槽的是 **24fps 的 IMAGE 帧**，工作流里已用 `LoadVideo → GetVideoComponents → H3VideoFit` 转好），`--ref-audio` 填 `ref_audio_0..2`。想用首尾帧模式就加 `--workflow minimax_h3_i2v`（该工作流必须带 `--ref`，不带会剪掉参考槽然后跑不通）；想跑 Wan 的纯文生视频用 `--workflow wan2_2_14B_t2v`。
 
 这几个只是按名称优先挑的；远端改名/删除后会自动退到同类型（且参考文件种类/数量能对上的）里按名称排序的第一个。想固定用哪个就加 `--workflow`，或在 `~/.instafy.json` 的 `defaults` 里改。
 

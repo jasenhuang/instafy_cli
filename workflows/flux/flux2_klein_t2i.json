@@ -1,0 +1,279 @@
+{
+  "name": "flux2_klein_t2i",
+  "kind": "image",
+  "description": "同步自 flux/flux2_klein_t2i.json",
+  "source": "flux/flux2_klein_t2i.json",
+  "syncedAt": "2026-12-14T08:41:30.963Z",
+  "bindings": {
+    "output": [
+      "9",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "127",
+      "text"
+    ],
+    "negative": [
+      "120",
+      "text"
+    ],
+    "width": [
+      "135",
+      "width"
+    ],
+    "height": [
+      "135",
+      "height"
+    ],
+    "seed": [
+      "123",
+      "noise_seed"
+    ],
+    "steps": [
+      "132",
+      "value"
+    ],
+    "cfg": [
+      "116",
+      "cfg"
+    ]
+  },
+  "graph": {
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "Flux2-Klein",
+        "images": [
+          "118",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImage"
+      }
+    },
+    "114": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      },
+      "_meta": {
+        "title": "KSamplerSelect"
+      }
+    },
+    "115": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": [
+          "132",
+          0
+        ],
+        "width": [
+          "135",
+          0
+        ],
+        "height": [
+          "135",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "instafy:sigmas"
+      }
+    },
+    "116": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "cfg": 2.5,
+        "model": [
+          "130",
+          0
+        ],
+        "positive": [
+          "127",
+          0
+        ],
+        "negative": [
+          "120",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "117": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "123",
+          0
+        ],
+        "guider": [
+          "116",
+          0
+        ],
+        "sampler": [
+          "114",
+          0
+        ],
+        "sigmas": [
+          "115",
+          0
+        ],
+        "latent_image": [
+          "119",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SamplerCustomAdvanced"
+      }
+    },
+    "118": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "117",
+          0
+        ],
+        "vae": [
+          "126",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "119": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": [
+          "135",
+          0
+        ],
+        "height": [
+          "135",
+          1
+        ],
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "空Latent图像"
+      }
+    },
+    "120": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "125",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:negative"
+      }
+    },
+    "123": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 397931769099562
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "124": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "125": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "126": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "full_encoder_small_decoder.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "127": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "这张图片展示了一个现代工业风格的办公空间，氛围温馨宜人。室内保留了裸露的混凝土墙面和高挑的天花板，外露的金属管道系统凸显出都市阁楼（Loft）的美学风格。大面积的黑色边框格栅窗引入了充足的自然光，照亮了整个空间，并可饱览室外的城市天际线。空间中央的墙面上设有一个两米长的铁艺置物架，用于收纳办公用品。办公区内摆放着木质桌面、黑色“A”型金属桌腿的办公桌，每张桌子都配有一把带有滚轮的棕色皮质办公椅。桌面上整齐地陈列着各类现代办公必需品，包括台式电脑、盆栽植物、文具及其他个人物品。室内点缀着大小不一的绿植，增添了自然气息，提升了整体氛围。顶部悬挂着黑色半球形吊灯，暖色灯泡垂落在长长的灯线上，营造出舒适且专注的工作环境。房间一角设有天然木质的搁架与柜体，上面整齐地摆放着收纳盒、书籍、装裱艺术品以及盆栽等装饰物，使办公空间显得井井有条，布局考究。抛光混凝土地面反射着室内的光线，呈现出简约而不失格调的美感。总而言之，这张图片完美诠释了功能性与设计感的融合，非常适合在协作办公环境中激发创造力并提升工作效率。",
+        "clip": [
+          "125",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "129": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_flux2Klein9b_asianMix_v1.4.safetensors",
+        "strength_model": 0.75,
+        "model": [
+          "124",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "130": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX-v7.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "129",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "132": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "135": {
+      "class_type": "InstafySize",
+      "inputs": {
+        "width": 1280,
+        "height": 736
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    }
+  }
+}

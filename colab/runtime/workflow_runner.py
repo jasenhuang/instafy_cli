@@ -1,0 +1,266 @@
+#!/usr/bin/env python3
+"""In-process script execution backend for Colab task packages (no HTTP server / graph)."""
+import argparse
+import hashlib
+import importlib.util
+import inspect
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+
+RUNTIME_DIR = Path(__file__).resolve().parent
+
+
+def digest(path):
+    sha = hashlib.sha256()
+    with open(path, 'rb') as stream:
+        for block in iter(lambda: stream.read(8 * 1024 * 1024), b''):
+            sha.update(block)
+    return sha.hexdigest()
+
+
+def resolve_inside(base, name):
+    base = Path(base).resolve()
+    target = (base / name).resolve()
+    if not target.is_relative_to(base):
+        raise ValueError(f'Path outside target directory: {name}')
+    return target
+
+
+class ScriptContext:
+    """Helpers exposed to workflow scripts running inside the pinned ComfyUI checkout."""
+
+    def __init__(self, root, runtime_dir, output_dir, prefix, workflow, task):
+        self.root = Path(root).resolve()
+        self.runtime_dir = Path(runtime_dir).resolve()
+        self.output_dir = Path(output_dir).resolve()
+        self.prefix = prefix
+        self.workflow = workflow
+        self.task = task
+        self._nodes = None
+        self._extra_initialized = False
+        self._current_node_id = None
+
+    def prepare_comfy(self):
+        if self._nodes is not None:
+            return self
+        if str(self.root) not in sys.path:
+            sys.path.insert(0, str(self.root))
+        os.chdir(self.root)
+        old_argv = sys.argv
+        sys.argv = [str(self.root / 'main.py')]
+        try:
+            import folder_paths
+            import comfy.model_management  # noqa: F401
+            import nodes
+        finally:
+            sys.argv = old_argv
+        self._nodes = nodes
+        try:
+            folder_paths.output_directory = str(self.output_dir)
+            folder_paths.get_output_directory = lambda: str(self.output_dir)
+        except Exception:
+            pass
+        try:
+            import comfy.cli_args
+            if hasattr(comfy.cli_args, 'args'):
+                comfy.cli_args.args.output_directory = str(self.output_dir)
+        except Exception:
+            pass
+        try:
+            from server import PromptServer
+            if getattr(PromptServer, 'instance', None) is None:
+                class _DummyPromptServer:
+                    def send_sync(self, *args, **kwargs):
+                        return None
+                    def queue_updated(self, *args, **kwargs):
+                        return None
+                PromptServer.instance = _DummyPromptServer()
+        except Exception:
+            pass
+        return self
+
+    def stage_input(self, source_path, kind, index):
+        source = Path(source_path).resolve()
+        if not source.is_file():
+            raise ValueError(f'Input file not found: {source}')
+        task_id = str(self.task.get('id', 'task'))
+        relative = Path('novel_script') / task_id / kind / f'{index + 1:02d}{source.suffix.lower()}'
+        destination = resolve_inside(self.root / 'input', str(relative))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if not destination.exists() or destination.stat().st_size != source.stat().st_size:
+            shutil.copyfile(source, destination)
+        return relative.as_posix()
+
+    def _node_mapping(self):
+        if self._nodes is None:
+            self.prepare_comfy()
+        mapping = self._nodes.NODE_CLASS_MAPPINGS
+        return mapping
+
+    def _init_extra_nodes(self):
+        if self._extra_initialized:
+            return
+        self._extra_initialized = True
+        init = getattr(self._nodes, 'init_extra_nodes', None)
+        if not callable(init):
+            return
+        for kwargs in ({}, {'init_custom_nodes': True, 'init_api_nodes': True}):
+            try:
+                init(**kwargs)
+                return
+            except TypeError:
+                continue
+            except Exception:
+                return
+
+    def call_node(self, class_type, **inputs):
+        mapping = self._node_mapping()
+        if class_type not in mapping:
+            self._init_extra_nodes()
+            mapping = self._nodes.NODE_CLASS_MAPPINGS
+        if class_type not in mapping:
+            raise KeyError(f'ComfyUI node is not registered: {class_type}')
+        cls = mapping[class_type]
+        node = cls()
+        function = getattr(node, cls.FUNCTION)
+        try:
+            signature = inspect.signature(function)
+        except (TypeError, ValueError):
+            signature = None
+        if signature is not None:
+            hidden = {}
+            for name, value in (
+                ('unique_id', str(self._current_node_id or '0')),
+                ('prompt', {}),
+                ('extra_pnginfo', {}),
+            ):
+                parameter = signature.parameters.get(name)
+                if parameter is not None and name not in inputs and parameter.default is inspect.Parameter.empty:
+                    hidden[name] = value
+            if hidden:
+                inputs = {**hidden, **inputs}
+        return function(**inputs)
+
+    def collect_outputs(self):
+        if not self.output_dir.exists():
+            return []
+        return sorted(path for path in self.output_dir.rglob('*') if path.is_file())
+
+    def output_name(self, suffix='.png'):
+        suffix = suffix if suffix.startswith('.') else '.' + suffix
+        return Path(self.prefix).name + suffix
+
+    def save_image(self, images, filename=None):
+        import numpy as np
+        from PIL import Image
+        if filename is None:
+            filename = self.output_name('.png')
+        target = resolve_inside(self.output_dir, filename)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        batch = images
+        if hasattr(batch, 'detach'):
+            batch = [batch]
+        elif not isinstance(batch, (list, tuple)):
+            batch = [batch]
+        saved = []
+        for index, tensor in enumerate(batch):
+            array = np.clip(255.0 * tensor.detach().cpu().numpy(), 0, 255).astype(np.uint8)
+            path = target if len(batch) == 1 else target.with_name(f'{target.stem}_{index:05d}{target.suffix}')
+            Image.fromarray(array).save(path)
+            saved.append(path)
+        return saved
+
+
+def load_script(runtime_dir, script_name):
+    runtime_dir = Path(runtime_dir).resolve()
+    script_path = resolve_inside(runtime_dir, script_name)
+    if not script_path.is_file():
+        raise ValueError(f'Workflow script not found: {script_name}')
+    module_name = 'instafy_workflow_' + hashlib.sha1(str(script_path).encode()).hexdigest()[:12]
+    spec = importlib.util.spec_from_file_location(module_name, script_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f'Cannot load workflow script: {script_name}')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    if not callable(getattr(module, 'run', None)):
+        raise RuntimeError(f'Workflow script has no run(ctx, params, refs): {script_name}')
+    return module
+
+
+def normalize_outputs(value, output_dir):
+    files = []
+
+    def visit(item):
+        if isinstance(item, (str, Path)):
+            files.append(resolve_inside(output_dir, str(item)))
+        elif isinstance(item, (list, tuple)):
+            for entry in item:
+                visit(entry)
+        else:
+            raise TypeError(f'Unsupported workflow output value: {type(item).__name__}')
+
+    visit(value)
+    result = []
+    for path in files:
+        if not path.is_file():
+            raise RuntimeError(f'Workflow reported a missing output file: {path}')
+        if path not in result:
+            result.append(path)
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, required=True)
+    parser.add_argument('--runtime-dir', type=Path, default=RUNTIME_DIR)
+    parser.add_argument('--workflow', required=True)
+    parser.add_argument('--task', type=Path, required=True)
+    parser.add_argument('--package-dir', type=Path, required=True)
+    parser.add_argument('--output-dir', type=Path, required=True)
+    parser.add_argument('--prefix', required=True)
+    parser.add_argument('--result', type=Path, required=True)
+    args = parser.parse_args()
+
+    task = json.loads(Path(args.task).read_text())
+    if task.get('execution') != 'script':
+        raise ValueError('workflow_runner requires a script task package')
+    if task.get('workflow') != args.workflow:
+        raise ValueError('Task workflow does not match --workflow')
+    script_name = task.get('script')
+    expected = task.get('script_sha256')
+    if not script_name or not expected:
+        raise ValueError('Script task is missing script or script_sha256')
+    script_path = resolve_inside(args.runtime_dir, script_name)
+    if not script_path.is_file():
+        raise ValueError(f'Workflow script not found: {script_name}')
+    actual = digest(script_path)
+    if actual != expected:
+        raise ValueError(f'Workflow script checksum mismatch: {script_name}')
+
+    module = load_script(args.runtime_dir, script_name)
+    refs = {}
+    for kind in ('images', 'videos'):
+        refs[kind] = [str(resolve_inside(args.package_dir, name)) for name in task.get('references', {}).get(kind, [])]
+    params = dict(task.get('params', {}))
+    params['prompt'] = task['prompt']
+    params['negative_prompt'] = task.get('negative_prompt', '')
+
+    output_dir = Path(args.output_dir).resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    ctx = ScriptContext(args.root, args.runtime_dir, output_dir, args.prefix, args.workflow, task)
+    result = module.run(ctx, params, refs)
+    files = normalize_outputs(result, output_dir)
+    if not files:
+        raise RuntimeError('Workflow produced no output files')
+    args.result.parent.mkdir(parents=True, exist_ok=True)
+    args.result.write_text(json.dumps({
+        'workflow': args.workflow,
+        'files': [str(path) for path in files],
+    }, ensure_ascii=False))
+
+
+if __name__ == '__main__':
+    main()

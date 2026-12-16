@@ -1,0 +1,462 @@
+{
+  "name": "pi_h3_i2v",
+  "kind": "video",
+  "description": "同步自 pi-H3/pi_h3_i2v.json",
+  "source": "pi-H3/pi_h3_i2v.json",
+  "syncedAt": "2026-12-14T08:41:30.988Z",
+  "bindings": {
+    "steps": [
+      "58",
+      "value"
+    ],
+    "fps": [
+      "49",
+      "value"
+    ],
+    "seconds": [
+      "48",
+      "value"
+    ],
+    "image1": [
+      "42",
+      "image"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "3": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      },
+      "_meta": {
+        "title": "Load VAE (video)"
+      }
+    },
+    "5": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+      },
+      "_meta": {
+        "title": "Load VAE (audio)"
+      }
+    },
+    "6": {
+      "class_type": "MiniMaxH3ImageToVideo",
+      "inputs": {
+        "prompt": "女子仰卧，衣服脱掉，双臂置于脑后，双眼注视镜头，神情柔和。男子的一只手放在她的左侧髋部，阴茎插入其体内。拍摄视角相同，画面有轻微晃动。\n0:00-0:05 男子缓慢抽送。他向后撤出一段距离，随后向前推进，直至髋部触及女子身体。女子乳房随之晃动并逐渐平复。她发出轻微的呻吟。男子的手始终放在她的髋部，女子的双臂保持在脑后。 0:05-0:10 她的双手离开皮毛，向上滑过腹部，抚过胸部，随后停留在胸部上方。他继续缓慢地抽送。她的胸部随之起伏晃动。她注视着镜头，发出轻微的呻吟。他的一只手始终放在她的髋部。\n0:10-0:15 他缓慢地抽送。她的双手仍停留在胸部，目光注视着镜头，嘴唇保持着柔和的状态。她发出轻微的呻吟。他的一只手始终放在她的髋部。他的阴茎留在她的体内。",
+        "width": [
+          "57",
+          0
+        ],
+        "height": [
+          "57",
+          1
+        ],
+        "length": [
+          "50",
+          1
+        ],
+        "clip": [
+          "3",
+          0
+        ],
+        "vae": [
+          "4",
+          0
+        ],
+        "first_frame": [
+          "42",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMaxH3ImageToVideo"
+      }
+    },
+    "7": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      },
+      "_meta": {
+        "title": "KSamplerSelect"
+      }
+    },
+    "8": {
+      "class_type": "pi-Flow Scheduler",
+      "inputs": {
+        "steps": [
+          "58",
+          0
+        ],
+        "min_raw_t": 0,
+        "max_raw_t": 0.93,
+        "final_step_size_scale": 0.6,
+        "model": [
+          "19",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "pi-Flow Scheduler"
+      }
+    },
+    "9": {
+      "class_type": "BasicGuider",
+      "inputs": {
+        "model": [
+          "19",
+          0
+        ],
+        "conditioning": [
+          "6",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "BasicGuider"
+      }
+    },
+    "10": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 19303
+      },
+      "_meta": {
+        "title": "RandomNoise"
+      }
+    },
+    "11": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "10",
+          0
+        ],
+        "guider": [
+          "9",
+          0
+        ],
+        "sampler": [
+          "7",
+          0
+        ],
+        "sigmas": [
+          "8",
+          0
+        ],
+        "latent_image": [
+          "6",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "SamplerCustomAdvanced"
+      }
+    },
+    "12": {
+      "class_type": "DWD Decode",
+      "inputs": {
+        "samples": [
+          "63",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "DWD Decode"
+      }
+    },
+    "13": {
+      "class_type": "VAEDecodeAudio",
+      "inputs": {
+        "samples": [
+          "61",
+          1
+        ],
+        "vae": [
+          "5",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecodeAudio"
+      }
+    },
+    "19": {
+      "class_type": "MiniMaxH3SigmaShift",
+      "inputs": {
+        "shift_video": 12,
+        "shift_audio": 3,
+        "model": [
+          "41",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMaxH3SigmaShift"
+      }
+    },
+    "41": {
+      "class_type": "Load LakonLab Adapter",
+      "inputs": {
+        "adapter_name": "pi_h3_2step_dwd_adapter_int8_convrot.safetensors",
+        "adapter_strength": 1,
+        "model": [
+          "51",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "pi-H3 2-step DWD INT8"
+      }
+    },
+    "42": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "640.jpeg"
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "43": {
+      "class_type": "ImageFromBatch",
+      "inputs": {
+        "batch_index": 0,
+        "length": [
+          "50",
+          1
+        ],
+        "image": [
+          "12",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ImageFromBatch"
+      }
+    },
+    "46": {
+      "class_type": "VHS_VideoCombine",
+      "inputs": {
+        "frame_rate": [
+          "49",
+          0
+        ],
+        "loop_count": 0,
+        "filename_prefix": "video/pi-h3",
+        "format": "video/h265-mp4",
+        "pix_fmt": "yuv420p",
+        "crf": 22,
+        "save_metadata": false,
+        "pingpong": false,
+        "save_output": true,
+        "videopreview": {
+          "hidden": false,
+          "paused": false,
+          "params": {
+            "filename": "pi-h3_00001-audio.mp4",
+            "subfolder": "video",
+            "type": "output",
+            "format": "video/h265-mp4",
+            "frame_rate": 24,
+            "workflow": "pi-h3_00001.png",
+            "fullpath": "/root/ComfyUI/output/video/pi-h3_00001-audio.mp4",
+            "metadata": {
+              "kind": "video",
+              "width": 768,
+              "height": 1376,
+              "duration": 15.083333333333334,
+              "fps": 24,
+              "frame_count": 362
+            }
+          }
+        },
+        "images": [
+          "43",
+          0
+        ],
+        "audio": [
+          "13",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "H.265 MP4 · 720×1280 · 24fps · 10s"
+      }
+    },
+    "47": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": [
+          "42",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "GetImageSize"
+      }
+    },
+    "48": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 15
+      },
+      "_meta": {
+        "title": "instafy:seconds"
+      }
+    },
+    "49": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 24
+      },
+      "_meta": {
+        "title": "instafy:fps"
+      }
+    },
+    "50": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "max(5, round(a * b)) + (5 - (max(5, round(a * b)) % 17)) % 17",
+        "values.a": [
+          "48",
+          0
+        ],
+        "values.b": [
+          "49",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ComfyMathExpression"
+      }
+    },
+    "51": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX_MMH3-V5.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "59",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "57": {
+      "class_type": "H3UpscaleSizeLD",
+      "inputs": {
+        "width": [
+          "47",
+          0
+        ],
+        "height": [
+          "47",
+          1
+        ],
+        "mode": "megapixels",
+        "megapixels": 1,
+        "multiple": 2,
+        "long_edge": 1440,
+        "align": 32
+      },
+      "_meta": {
+        "title": "H3UpscaleSizeLD"
+      }
+    },
+    "58": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 2
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "59": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "s3_raw_lora.safetensors",
+        "strength_model": 1,
+        "model": [
+          "1",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "61": {
+      "class_type": "LTXVSeparateAVLatent",
+      "inputs": {
+        "av_latent": [
+          "11",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LTXVSeparateAVLatent"
+      }
+    },
+    "62": {
+      "class_type": "SteppeLoadUpscaler",
+      "inputs": {
+        "model_name": "steppe_h3_video_259M_4step.safetensors",
+        "dtype": "auto",
+        "compile": false,
+        "h3_tiling": "auto"
+      },
+      "_meta": {
+        "title": "SteppeLoadUpscaler"
+      }
+    },
+    "63": {
+      "class_type": "SteppeUpscaleLatent",
+      "inputs": {
+        "upscaler": [
+          "62",
+          0
+        ],
+        "spatial": false,
+        "temporal": -1,
+        "hff": 1,
+        "guidance": 0,
+        "steps": 0,
+        "seed": "fixed",
+        "latent": [
+          "61",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SteppeUpscaleLatent"
+      }
+    }
+  }
+}

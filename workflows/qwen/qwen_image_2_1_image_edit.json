@@ -1,0 +1,268 @@
+{
+  "name": "qwen_image_2_1_image_edit",
+  "kind": "image",
+  "description": "同步自 qwen/qwen_image_2_1_image_edit.json",
+  "source": "qwen/qwen_image_2_1_image_edit.json",
+  "syncedAt": "2026-12-14T08:41:31.004Z",
+  "bindings": {
+    "output": [
+      "461",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "485",
+      "prompt"
+    ],
+    "negative": [
+      "485",
+      "negative_prompt"
+    ],
+    "width": [
+      "480",
+      "width"
+    ],
+    "height": [
+      "480",
+      "height"
+    ],
+    "seed": [
+      "482",
+      "seed"
+    ],
+    "steps": [
+      "497",
+      "value"
+    ],
+    "cfg": [
+      "498",
+      "value"
+    ],
+    "image1": [
+      "470",
+      "image"
+    ],
+    "image2": [
+      "489",
+      "image"
+    ]
+  },
+  "graph": {
+    "461": {
+      "class_type": "SaveImageAdvanced",
+      "inputs": {
+        "filename_prefix": "Qwen_image_2.1",
+        "format": "png",
+        "format.bit_depth": "8-bit",
+        "format.input_color_space": "sRGB",
+        "format.channels": "auto",
+        "images": [
+          "481",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImageAdvanced"
+      }
+    },
+    "470": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "yafei.jpeg"
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "478": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "479": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "480": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "481": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "482",
+          0
+        ],
+        "vae": [
+          "479",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "482": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 984038289524040,
+        "steps": [
+          "497",
+          0
+        ],
+        "cfg": [
+          "498",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "484",
+          0
+        ],
+        "positive": [
+          "485",
+          0
+        ],
+        "negative": [
+          "485",
+          1
+        ],
+        "latent_image": [
+          "483",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "483": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": false,
+        "on_false": [
+          "485",
+          2
+        ],
+        "on_true": [
+          "480",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ComfySwitchNode"
+      }
+    },
+    "484": {
+      "class_type": "QwenImage21Cache",
+      "inputs": {
+        "device": "auto",
+        "dtype": "default",
+        "model": [
+          "499",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "QwenImage21Cache"
+      }
+    },
+    "485": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "对参考图<Picture 1>的人物做调整：衣服全脱掉，换成<Picture 2>一致，人物整体身形更修长纤细，比例拉长；腰部收细、腰线上提，上身曲线更饱满柔和, 胸部更丰满；双腿更修长。保持原图的四视图排版（正面全身、侧面全身、背面全身、面部特写）、纯白背景、面部五官与妆容、发型发饰、姿势和镜头视角完全一致，3D CG 写实渲染质感和光照统一，整体优雅协调，不夸张不失真。",
+        "negative_prompt": "",
+        "resolution": 0,
+        "clip": [
+          "478",
+          0
+        ],
+        "images.image_1": [
+          "470",
+          0
+        ],
+        "vae": [
+          "479",
+          0
+        ],
+        "images.image_2": [
+          "489",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "486": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "qwen-image-2.1-turbo-Q8_0.gguf"
+      },
+      "_meta": {
+        "title": "UnetLoaderGGUF"
+      }
+    },
+    "489": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "pink_hair_mech_arms_ref.png"
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
+    "497": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "498": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "499": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+        "strength_model": 1,
+        "model": [
+          "486",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    }
+  }
+}

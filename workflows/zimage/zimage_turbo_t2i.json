@@ -1,0 +1,239 @@
+{
+  "name": "zimage_turbo_t2i",
+  "kind": "image",
+  "description": "同步自 zimage/zimage_turbo_t2i.json",
+  "source": "zimage/zimage_turbo_t2i.json",
+  "syncedAt": "2026-12-14T08:41:31.013Z",
+  "bindings": {
+    "output": [
+      "95",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "96",
+      "text"
+    ],
+    "negative": [
+      "103",
+      "text"
+    ],
+    "width": [
+      "97",
+      "width"
+    ],
+    "height": [
+      "97",
+      "height"
+    ],
+    "seed": [
+      "131",
+      "seed"
+    ],
+    "steps": [
+      "472",
+      "value"
+    ],
+    "cfg": [
+      "471",
+      "value"
+    ]
+  },
+  "graph": {
+    "95": {
+      "class_type": "SaveImageAdvanced",
+      "inputs": {
+        "filename_prefix": "Z_image_base_int8",
+        "format": "png",
+        "format.bit_depth": "8-bit",
+        "format.input_color_space": "sRGB",
+        "format.channels": "auto",
+        "images": [
+          "100",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImageAdvanced"
+      }
+    },
+    "96": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "long hair,\nnaked,nude,pink nipples,\nred high heels,lying on sofa,on side,window,curtains,floor,from above,, score_9,score_8_up,score_7_up, (masterpiece,high quality),16k,(realistic),mature female,30 years old,(chinese_face),",
+        "clip": [
+          "99",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "97": {
+      "class_type": "EmptySD3LatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "98": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "ae.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "99": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_4b_fp8_mixed.safetensors",
+        "type": "lumina2",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "100": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "131",
+          0
+        ],
+        "vae": [
+          "98",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "101": {
+      "class_type": "ModelSamplingAuraFlow",
+      "inputs": {
+        "shift": 3,
+        "sampling": "flow",
+        "model": [
+          "142",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ModelSamplingAuraFlow"
+      }
+    },
+    "102": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "pornmasterZImage_turboV35Fp8.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "103": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": " wide waist, thick waist, short legs, long neck, deformed hands, extra fingers, fused fingers,\n   bad anatomy, asymmetric eyes, plastic skin, doll face, flat lighting, lowres, blurry,\n   watermark, text, signature, cartoon, flat anime shading, oversaturated",
+        "clip": [
+          "99",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:negative"
+      }
+    },
+    "106": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_ZImageTurbo_asianMix_v5.0-TQD-Lora.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "102",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "131": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 45335461089777,
+        "steps": [
+          "472",
+          0
+        ],
+        "cfg": [
+          "471",
+          0
+        ],
+        "sampler_name": "res_multistep",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "142",
+          0
+        ],
+        "positive": [
+          "96",
+          0
+        ],
+        "negative": [
+          "103",
+          0
+        ],
+        "latent_image": [
+          "97",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "142": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "zimage-girl.safetensors",
+        "strength_model": 0.6,
+        "model": [
+          "106",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "471": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "472": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    }
+  }
+}

@@ -1,0 +1,159 @@
+{
+  "profile": "flux/flux1_dev_t2i.json",
+  "graph": {
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "images": [
+          "63",
+          0
+        ]
+      }
+    },
+    "57": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "ae.safetensors"
+      }
+    },
+    "58": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux1-dev-fp8.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "59": {
+      "class_type": "DualCLIPLoader",
+      "inputs": {
+        "clip_name1": "t5xxl_fp8_e4m3fn.safetensors",
+        "clip_name2": "clip_l.safetensors",
+        "type": "flux",
+        "device": "default"
+      }
+    },
+    "60": {
+      "class_type": "EmptySD3LatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      }
+    },
+    "61": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "clip": [
+          "59",
+          0
+        ]
+      }
+    },
+    "62": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": [
+          "74",
+          0
+        ],
+        "cfg": [
+          "75",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "66",
+          0
+        ],
+        "positive": [
+          "61",
+          0
+        ],
+        "negative": [
+          "70",
+          0
+        ],
+        "latent_image": [
+          "60",
+          0
+        ]
+      }
+    },
+    "63": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "62",
+          0
+        ],
+        "vae": [
+          "57",
+          0
+        ]
+      }
+    },
+    "66": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "flux_asian_mix_v195.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "71",
+          0
+        ]
+      }
+    },
+    "70": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "61",
+          0
+        ]
+      }
+    },
+    "71": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX-v7.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "58",
+          0
+        ]
+      }
+    },
+    "74": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      }
+    },
+    "75": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      }
+    }
+  },
+  "models": [
+    "diffusion_models/flux1-dev-fp8.safetensors",
+    "loras/MysticXXX-v7.safetensors",
+    "loras/flux_asian_mix_v195.safetensors",
+    "text_encoders/clip_l.safetensors",
+    "text_encoders/t5xxl_fp8_e4m3fn.safetensors",
+    "vae/ae.safetensors"
+  ],
+  "nodes": [],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。"
+  ],
+  "source_sha256": "011ba3f36a9df4127f59b311992f6e8f467d887f0d1ec4514a510456342cfd69"
+}

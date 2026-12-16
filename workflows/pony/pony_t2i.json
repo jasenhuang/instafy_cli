@@ -1,0 +1,237 @@
+{
+  "name": "pony_t2i",
+  "kind": "image",
+  "description": "同步自 pony/pony_t2i.json",
+  "source": "pony/pony_t2i.json",
+  "syncedAt": "2026-12-14T08:41:31.010Z",
+  "bindings": {
+    "output": [
+      "7",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "2",
+      "text"
+    ],
+    "negative": [
+      "3",
+      "text"
+    ],
+    "width": [
+      "4",
+      "width"
+    ],
+    "height": [
+      "4",
+      "height"
+    ],
+    "steps": [
+      "11",
+      "value"
+    ],
+    "cfg": [
+      "10",
+      "value"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "inputs": {
+        "ckpt_name": "YouR_Asian_GF_V4.safetensors"
+      },
+      "_meta": {
+        "title": "CheckpointLoaderSimple"
+      }
+    },
+    "2": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "long hair,\nnaked,nude,pink nipples,\nred high heels,lying on sofa,on side,window,curtains,floor,from above,, score_9,score_8_up,score_7_up, (masterpiece,high quality),16k,(realistic),mature female,30 years old,(chinese_face),",
+        "clip": [
+          "8",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "score_6,score_5_up,score_4_up,worst quality,low quality,bad anatomy,source_pony,source_cartoon,3d,loli,extra digits,extra fingers,earring,missing fingers,missing digits,tooth,extra limb,malformed hands,mutated hands and fingers,extra legs,bad feet,fused fingers,mutated hands,poorly drawn hands,malformed limbs,the missing toe,missing fingers,deformed toe,a deformed finger,mutation,ugly,disfigured,poorly drawn face,deformed,mutated,fat,train,short legs,(long_torso),(long_belly),thick thighs,Thigh muscle,earrings,",
+        "clip": [
+          "8",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:negative"
+      }
+    },
+    "4": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 512,
+        "height": 768,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "5": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 900049649266983,
+        "steps": [
+          "11",
+          0
+        ],
+        "cfg": [
+          "10",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "2",
+          0
+        ],
+        "negative": [
+          "3",
+          0
+        ],
+        "latent_image": [
+          "4",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "KSampler"
+      }
+    },
+    "6": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "13",
+          0
+        ],
+        "vae": [
+          "15",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "7": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "pony/pony",
+        "images": [
+          "6",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImage"
+      }
+    },
+    "8": {
+      "class_type": "CLIPSetLastLayer",
+      "inputs": {
+        "stop_at_clip_layer": -2,
+        "clip": [
+          "1",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "CLIPSetLastLayer"
+      }
+    },
+    "10": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 7
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "11": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 28
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "12": {
+      "class_type": "LatentUpscaleBy",
+      "inputs": {
+        "upscale_method": "nearest-exact",
+        "scale_by": 1.5,
+        "samples": [
+          "5",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LatentUpscaleBy"
+      }
+    },
+    "13": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 669604344080634,
+        "steps": 15,
+        "cfg": [
+          "10",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 0.5,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "2",
+          0
+        ],
+        "negative": [
+          "3",
+          0
+        ],
+        "latent_image": [
+          "12",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "KSampler"
+      }
+    },
+    "15": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "sdxl_vae.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    }
+  }
+}

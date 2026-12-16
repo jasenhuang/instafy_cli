@@ -2,6 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { ComfyClient, ComfyError, assertSuccess, collectOutputs, type HistoryEntry, type QueueState } from "./client.js";
+import { COLAB_HELP, ColabUsageError, runColabCli } from "./colab.js";
 import { syncWorkflows } from "./sync.js";
 import { DEFAULT_URL, loadConfig, resolveBaseUrl, resolveOutDir, resolveTimeout } from "./config.js";
 import {
@@ -94,6 +95,7 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   instafy workflows                列出可用工作流
   instafy status <任务id> [--wait]  按 prompt_id 查询进度（--wait 等完成并下载结果）
   instafy sync [选项]              同步 ComfyUI 工作流并转成 API 格式
+  instafy colab <子命令> [选项]     打包任务并在 Colab 上执行（见 instafy colab --help）
 
 选项:
   -p, --prompt <文本>       提示词（也可直接放在命令后面）
@@ -135,7 +137,7 @@ sync 选项:
   { "url": "http://127.0.0.1:8188", "out": "~/instafy-outputs", "timeout": 1800,
     "workflowsDir": "~/instafy-workflows",
     "defaults": { "image": "qwen_image_2_1_t2i", "imageRef": "flux2_klein_i2i",
-                  "video": "wan2_2_14B_t2v", "videoRef": "minimax_h3_i2v" } }
+                  "video": "minimax_h3_r2v", "videoRef": "minimax_h3_r2v" } }
   只写需要的字段；命令行参数优先于配置。
 
 环境变量:
@@ -530,7 +532,7 @@ async function listWorkflows(): Promise<void> {
       })
         .filter(Boolean)
         .join(" ");
-      const line = `  ${workflow.name.padEnd(nameWidth)}  ${workflow.kind.padEnd(6)}${(ref || "-").padEnd(16)}${flags}`;
+      const line = `  ${workflow.name.padEnd(nameWidth)}  ${workflow.kind.padEnd(6)}${(ref || "-").padEnd(18)}${flags}`;
       process.stdout.write(`${line.trimEnd()}\n`);
     }
   }
@@ -551,7 +553,12 @@ function guardPipes(): void {
 
 async function main(): Promise<void> {
   guardPipes();
-  const opts = parseArgs(process.argv.slice(2));
+  const rawArgv = process.argv.slice(2);
+  if (rawArgv[0] === "colab") {
+    await runColabCli(rawArgv.slice(1));
+    return;
+  }
+  const opts = parseArgs(rawArgv);
   if (opts.help || !opts.command) {
     process.stdout.write(HELP);
     return;
@@ -574,12 +581,15 @@ async function main(): Promise<void> {
     case "sync":
       return runSync(opts);
     default:
-      throw new UsageError(`未知命令 "${opts.command}"，可用: image / video / run / workflows / status / sync`);
+      throw new UsageError(`未知命令 "${opts.command}"，可用: image / video / run / workflows / status / sync / colab`);
   }
 }
 
 main().catch((err) => {
-  if (err instanceof UsageError) {
+  if (err instanceof ColabUsageError) {
+    process.stderr.write(`错误: ${err.message}\n\n${COLAB_HELP}`);
+    process.exitCode = 2;
+  } else if (err instanceof UsageError) {
     process.stderr.write(`错误: ${err.message}\n\n${HELP}`);
     process.exitCode = 2;
   } else if (err instanceof ComfyError) {

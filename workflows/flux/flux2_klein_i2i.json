@@ -1,0 +1,404 @@
+{
+  "name": "flux2_klein_i2i",
+  "kind": "image",
+  "description": "同步自 flux/flux2_klein_i2i.json",
+  "source": "flux/flux2_klein_i2i.json",
+  "syncedAt": "2026-11-23T04:32:01.430Z",
+  "bindings": {
+    "output": [
+      "9",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "167",
+      "text"
+    ],
+    "width": [
+      "159",
+      "width"
+    ],
+    "height": [
+      "159",
+      "height"
+    ],
+    "seed": [
+      "156",
+      "noise_seed"
+    ],
+    "steps": [
+      "195",
+      "value"
+    ],
+    "cfg": [
+      "160",
+      "cfg"
+    ],
+    "image1": [
+      "76",
+      "image"
+    ],
+    "image2": [
+      "121",
+      "image"
+    ]
+  },
+  "graph": {
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "Flux2-Klein",
+        "images": [
+          "155",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImage"
+      }
+    },
+    "76": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "121": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
+    "151": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_flux2Klein9b_asianMix_v1.4.safetensors",
+        "strength_model": 0.75,
+        "model": [
+          "157",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "152": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX-v7.safetensors",
+        "strength_model": 0.75,
+        "model": [
+          "151",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "153": {
+      "class_type": "KSamplerSelect",
+      "inputs": {
+        "sampler_name": "euler"
+      },
+      "_meta": {
+        "title": "KSamplerSelect"
+      }
+    },
+    "154": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": {
+        "noise": [
+          "156",
+          0
+        ],
+        "guider": [
+          "160",
+          0
+        ],
+        "sampler": [
+          "153",
+          0
+        ],
+        "sigmas": [
+          "161",
+          0
+        ],
+        "latent_image": [
+          "159",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SamplerCustomAdvanced"
+      }
+    },
+    "155": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "154",
+          0
+        ],
+        "vae": [
+          "165",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "156": {
+      "class_type": "RandomNoise",
+      "inputs": {
+        "noise_seed": 294969572521362
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "157": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux-2-klein-9b-fp8.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "158": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen_3_8b_fp8mixed.safetensors",
+        "type": "flux2",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "159": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1024,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "160": {
+      "class_type": "CFGGuider",
+      "inputs": {
+        "cfg": 1,
+        "model": [
+          "152",
+          0
+        ],
+        "positive": [
+          "184",
+          0
+        ],
+        "negative": [
+          "183",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    },
+    "161": {
+      "class_type": "Flux2Scheduler",
+      "inputs": {
+        "steps": [
+          "195",
+          0
+        ],
+        "width": 1024,
+        "height": 1024
+      },
+      "_meta": {
+        "title": "instafy:sigmas"
+      }
+    },
+    "165": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "full_encoder_small_decoder.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "167": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "158",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "168": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "167",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ConditioningZeroOut"
+      }
+    },
+    "182": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "189",
+          0
+        ],
+        "vae": [
+          "165",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEEncode"
+      }
+    },
+    "183": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "188",
+          0
+        ],
+        "latent": [
+          "185",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ReferenceLatent"
+      }
+    },
+    "184": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "187",
+          0
+        ],
+        "latent": [
+          "185",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ReferenceLatent"
+      }
+    },
+    "185": {
+      "class_type": "VAEEncode",
+      "inputs": {
+        "pixels": [
+          "190",
+          0
+        ],
+        "vae": [
+          "165",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEEncode"
+      }
+    },
+    "187": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "167",
+          0
+        ],
+        "latent": [
+          "182",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ReferenceLatent"
+      }
+    },
+    "188": {
+      "class_type": "ReferenceLatent",
+      "inputs": {
+        "conditioning": [
+          "168",
+          0
+        ],
+        "latent": [
+          "182",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ReferenceLatent"
+      }
+    },
+    "189": {
+      "class_type": "ImageScaleToTotalPixels",
+      "inputs": {
+        "upscale_method": "lanczos",
+        "megapixels": 1,
+        "resolution_steps": 1,
+        "image": [
+          "76",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ImageScaleToTotalPixels"
+      }
+    },
+    "190": {
+      "class_type": "ImageScaleToTotalPixels",
+      "inputs": {
+        "upscale_method": "lanczos",
+        "megapixels": 1,
+        "resolution_steps": 1,
+        "image": [
+          "121",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ImageScaleToTotalPixels"
+      }
+    },
+    "195": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    }
+  }
+}

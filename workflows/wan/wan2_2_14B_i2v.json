@@ -1,0 +1,603 @@
+{
+  "name": "wan2_2_14B_i2v",
+  "kind": "video",
+  "description": "同步自 wan/wan2_2_14B_i2v.json",
+  "source": "wan/wan2_2_14B_i2v.json",
+  "syncedAt": "2026-12-04T10:59:12.110Z",
+  "bindings": {
+    "output": [
+      "108",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "171",
+      "text"
+    ],
+    "negative": [
+      "168",
+      "text"
+    ],
+    "seed": [
+      "181",
+      "noise_seed"
+    ],
+    "fps": [
+      "193",
+      "value"
+    ],
+    "seconds": [
+      "192",
+      "value"
+    ],
+    "image1": [
+      "97",
+      "image"
+    ]
+  },
+  "graph": {
+    "97": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "ref_demon.png"
+      },
+      "_meta": {
+        "title": "instafy:image1"
+      }
+    },
+    "108": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/Wan2.2_i2v",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "166",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "165": {
+      "class_type": "WanImageToVideo",
+      "inputs": {
+        "width": [
+          "197",
+          0
+        ],
+        "height": [
+          "197",
+          1
+        ],
+        "length": [
+          "194",
+          1
+        ],
+        "batch_size": 1,
+        "positive": [
+          "171",
+          0
+        ],
+        "negative": [
+          "168",
+          0
+        ],
+        "vae": [
+          "173",
+          0
+        ],
+        "start_image": [
+          "97",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "wan视频"
+      }
+    },
+    "166": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": [
+          "193",
+          0
+        ],
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
+        "images": [
+          "170",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "CreateVideo"
+      }
+    },
+    "167": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5.000000000000001,
+        "model": [
+          "186",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ModelSamplingSD3"
+      }
+    },
+    "168": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
+        "clip": [
+          "174",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:negative"
+      }
+    },
+    "169": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      },
+      "_meta": {
+        "title": "Int (Steps)"
+      }
+    },
+    "170": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "182",
+          0
+        ],
+        "vae": [
+          "173",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "171": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "女子仰卧，双臂置于脑后，双眼注视镜头，神情柔和。男子的一只手放在她的左侧髋部，阴茎插入其体内。拍摄视角相同，画面有轻微晃动。\n0:00-0:05 男子缓慢抽送。他向后撤出一段距离，随后向前推进，直至髋部触及女子身体。女子乳房随之晃动并逐渐平复。她发出轻微的呻吟。男子的手始终放在她的髋部，女子的双臂保持在脑后。她的双手离开皮毛，向上滑过腹部，抚过胸部，随后停留在胸部上方。他继续缓慢地抽送。她的胸部随之起伏晃动。她注视着镜头，发出轻微的呻吟。他的一只手始终放在她的髋部。\n 他缓慢地抽送。她的双手仍停留在胸部，目光注视着镜头，嘴唇保持着柔和的状态。她发出轻微的呻吟。他的一只手始终放在她的髋部。他的阴茎留在她的体内。",
+        "clip": [
+          "174",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "172": {
+      "class_type": "PrimitiveBoolean",
+      "inputs": {
+        "value": true
+      },
+      "_meta": {
+        "title": "Enable 4steps LoRA?"
+      }
+    },
+    "173": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "174": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "nsfw_wan_umt5-xxl_fp8_scaled.safetensors",
+        "type": "wan",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIPLoader"
+      }
+    },
+    "175": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "176": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "177": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 10
+      },
+      "_meta": {
+        "title": "Int (split_step)"
+      }
+    },
+    "178": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 3.5
+      },
+      "_meta": {
+        "title": "Float (CFG)"
+      }
+    },
+    "179": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_lightning_i2v_a14b_4steps_lora_low_fp16.safetensors",
+        "strength_model": 1.0000000000000002,
+        "model": [
+          "200",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "180": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_lightning_i2v_a14b_4steps_lora_high_fp16.safetensors",
+        "strength_model": 1.0000000000000002,
+        "model": [
+          "199",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "181": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "add_noise": "enable",
+        "noise_seed": 163088862994499,
+        "steps": [
+          "188",
+          0
+        ],
+        "cfg": [
+          "189",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": [
+          "187",
+          0
+        ],
+        "return_with_leftover_noise": "enable",
+        "model": [
+          "167",
+          0
+        ],
+        "positive": [
+          "165",
+          0
+        ],
+        "negative": [
+          "165",
+          1
+        ],
+        "latent_image": [
+          "165",
+          2
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "182": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "add_noise": "disable",
+        "noise_seed": 0,
+        "steps": [
+          "188",
+          0
+        ],
+        "cfg": [
+          "189",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": [
+          "187",
+          0
+        ],
+        "end_at_step": [
+          "188",
+          0
+        ],
+        "return_with_leftover_noise": "disable",
+        "model": [
+          "190",
+          0
+        ],
+        "positive": [
+          "165",
+          0
+        ],
+        "negative": [
+          "165",
+          1
+        ],
+        "latent_image": [
+          "181",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "KSamplerAdvanced"
+      }
+    },
+    "183": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "Float (CFG)"
+      }
+    },
+    "184": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 2
+      },
+      "_meta": {
+        "title": "Int (split_step)"
+      }
+    },
+    "185": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 4
+      },
+      "_meta": {
+        "title": "Int (Steps)"
+      }
+    },
+    "186": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "199",
+          0
+        ],
+        "on_true": [
+          "180",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch (Model)"
+      }
+    },
+    "187": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "177",
+          0
+        ],
+        "on_true": [
+          "184",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch (Split Step)"
+      }
+    },
+    "188": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "169",
+          0
+        ],
+        "on_true": [
+          "185",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch (Steps)"
+      }
+    },
+    "189": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "178",
+          0
+        ],
+        "on_true": [
+          "183",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch (CFG)"
+      }
+    },
+    "190": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5.000000000000001,
+        "model": [
+          "191",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ModelSamplingSD3"
+      }
+    },
+    "191": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "200",
+          0
+        ],
+        "on_true": [
+          "179",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Switch (Model)"
+      }
+    },
+    "192": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 5
+      },
+      "_meta": {
+        "title": "instafy:seconds"
+      }
+    },
+    "193": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 24
+      },
+      "_meta": {
+        "title": "instafy:fps"
+      }
+    },
+    "194": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "floor (a * b + 1)",
+        "values.a": [
+          "192",
+          0
+        ],
+        "values.b": [
+          "193",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ComfyMathExpression"
+      }
+    },
+    "196": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": [
+          "97",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "GetImageSize"
+      }
+    },
+    "197": {
+      "class_type": "H3UpscaleSizeLD",
+      "inputs": {
+        "width": [
+          "196",
+          0
+        ],
+        "height": [
+          "196",
+          1
+        ],
+        "mode": "megapixels",
+        "megapixels": 1,
+        "multiple": 2,
+        "long_edge": 1440,
+        "align": 32
+      },
+      "_meta": {
+        "title": "H3UpscaleSizeLD"
+      }
+    },
+    "199": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_t2v_doggy_style_high_14b.safetensors",
+        "strength_model": 1,
+        "model": [
+          "176",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "200": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_t2v_doggy_style_low_14b.safetensors",
+        "strength_model": 1,
+        "model": [
+          "175",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    }
+  }
+}

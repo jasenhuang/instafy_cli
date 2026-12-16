@@ -1,0 +1,157 @@
+{
+  "profile": "qwen/qwen_image_2_1_t2i.json",
+  "graph": {
+    "461": {
+      "class_type": "SaveImageAdvanced",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "format": "png",
+        "format.bit_depth": "8-bit",
+        "format.input_color_space": "sRGB",
+        "format.channels": "auto",
+        "images": [
+          "475",
+          0
+        ]
+      }
+    },
+    "470": {
+      "class_type": "UnetLoaderGGUF",
+      "inputs": {
+        "unet_name": "qwen-image-2.1-turbo-Q8_0.gguf"
+      }
+    },
+    "471": {
+      "class_type": "TextEncodeQwenImage21",
+      "inputs": {
+        "prompt": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "negative_prompt": "",
+        "resolution": 1024,
+        "clip": [
+          "472",
+          0
+        ]
+      }
+    },
+    "472": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_8b_int8_convrot.safetensors",
+        "type": "qwen_image",
+        "device": "default"
+      }
+    },
+    "473": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_2.1_vae_bf16.safetensors"
+      }
+    },
+    "474": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": [
+          "483",
+          0
+        ],
+        "height": [
+          "483",
+          1
+        ],
+        "batch_size": 1
+      }
+    },
+    "475": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "476",
+          0
+        ],
+        "vae": [
+          "473",
+          0
+        ]
+      }
+    },
+    "476": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": [
+          "479",
+          0
+        ],
+        "cfg": [
+          "481",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "484",
+          0
+        ],
+        "positive": [
+          "471",
+          0
+        ],
+        "negative": [
+          "471",
+          1
+        ],
+        "latent_image": [
+          "474",
+          0
+        ]
+      }
+    },
+    "479": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 8
+      }
+    },
+    "481": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      }
+    },
+    "483": {
+      "class_type": "ResolutionSelector",
+      "inputs": {
+        "aspect_ratio": "9:16 (Portrait Widescreen)",
+        "megapixels": 1,
+        "multiple": 8
+      }
+    },
+    "484": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+        "strength_model": 0.75,
+        "model": [
+          "470",
+          0
+        ]
+      }
+    }
+  },
+  "models": [
+    "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+    "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+    "unet/qwen-image-2.1-turbo-Q8_0.gguf",
+    "vae/qwen_image_2.1_vae_bf16.safetensors"
+  ],
+  "nodes": [
+    "ComfyUI-GGUF"
+  ],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。"
+  ],
+  "source_sha256": "43be7c740fa408e957eb05ccd94918f41abdad24c29b9af563a7b0c2f989f5a4"
+}

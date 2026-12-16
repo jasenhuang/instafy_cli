@@ -1,0 +1,18 @@
+{
+  "core": {
+    "commit": "a277b5bf213e8a44fa34817b7770b54f86ef4cea",
+    "git": "https://github.com/Comfy-Org/ComfyUI.git",
+    "tag": "v0.46.0"
+  },
+  "models": {
+    "checkpoints/YouR_Asian_GF_V4.safetensors": {
+      "bytes": 6938040706,
+      "sha256": "40e14d5f1c9255a6804e59d2f9cfa67764a8762a4309fab1bbb179d693cc6e43"
+    },
+    "vae/sdxl_vae.safetensors": {
+      "bytes": 334641164,
+      "sha256": "63aeecb90ff7bc1c115395962d3e803571385b61938377bc7089b36e81e92e2e"
+    }
+  },
+  "plugins": {}
+}

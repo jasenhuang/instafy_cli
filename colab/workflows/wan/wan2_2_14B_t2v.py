@@ -1,0 +1,150 @@
+"""Script implementation of wan/wan2_2_14B_t2v.json (explicit in-process ComfyUI node calls)."""
+
+NAME = 'wan/wan2_2_14B_t2v.json'
+
+
+def run(ctx, params, refs):
+    ctx.prepare_comfy()
+    prompt = params["prompt"]
+    negative_prompt = params.get("negative_prompt", "")
+    ref_images = refs.get("images", [])
+    ref_videos = refs.get("videos", [])
+    width = params.get('width', 640)
+    height = params.get('height', 640)
+    seed = params.get('seed', 42)
+    fps = params.get('fps', 24)
+    seconds = params.get('seconds', 5)
+
+    n187 = (fps,)
+    n189 = (True,)
+    n176 = (20,)
+    n178 = (4,)
+    n184 = (n178[0],) if n189[0] else (n176[0],)
+    n181 = (3.5,)
+    n180 = (1,)
+    n186 = (n180[0],) if n189[0] else (n181[0],)
+    n177 = (10,)
+    n179 = (2,)
+    n185 = (n179[0],) if n189[0] else (n177[0],)
+    n163 = ctx.call_node(
+        'UNETLoader',
+        unet_name='wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors',
+        weight_dtype='default',
+    )
+    n166 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='wan2.2_t2v_A14b_low_noise_lora_rank64_lightx2v_4step_1217.safetensors',
+        strength_model=1.0000000000000002,
+        model=n163[0],
+    )
+    n183 = (n166[0],) if n189[0] else (n163[0],)
+    n167 = ctx.call_node(
+        'ModelSamplingSD3',
+        shift=5.000000000000001,
+        model=n183[0],
+    )
+    n161 = ctx.call_node(
+        'CLIPLoader',
+        clip_name='nsfw_wan_umt5-xxl_fp8_scaled.safetensors',
+        type='wan',
+        device='default',
+    )
+    n169 = ctx.call_node(
+        'CLIPTextEncode',
+        text=prompt,
+        clip=n161[0],
+    )
+    n173 = ctx.call_node(
+        'CLIPTextEncode',
+        text=negative_prompt,
+        clip=n161[0],
+    )
+    n164 = ctx.call_node(
+        'UNETLoader',
+        unet_name='wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors',
+        weight_dtype='default',
+    )
+    n165 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='wan2.2_t2v_A14b_high_noise_lora_rank64_lightx2v_4step_1217.safetensors',
+        strength_model=1.0000000000000002,
+        model=n164[0],
+    )
+    n182 = (n165[0],) if n189[0] else (n164[0],)
+    n168 = ctx.call_node(
+        'ModelSamplingSD3',
+        shift=5.000000000000001,
+        model=n182[0],
+    )
+    n188 = (seconds,)
+    args = {
+        'expression': 'floor(a * b) + 1',
+        'values.a': n188[0],
+        'values.b': n187[0],
+    }
+    n190 = ctx.call_node('ComfyMathExpression', **args)
+    n174 = ctx.call_node(
+        'EmptyHunyuanLatentVideo',
+        width=width,
+        height=height,
+        length=n190[1],
+        batch_size=1,
+    )
+    n170 = ctx.call_node(
+        'KSamplerAdvanced',
+        add_noise='enable',
+        noise_seed=seed,
+        steps=n184[0],
+        cfg=n186[0],
+        sampler_name='euler',
+        scheduler='simple',
+        start_at_step=0,
+        end_at_step=n185[0],
+        return_with_leftover_noise='enable',
+        model=n168[0],
+        positive=n169[0],
+        negative=n173[0],
+        latent_image=n174[0],
+    )
+    n175 = ctx.call_node(
+        'KSamplerAdvanced',
+        add_noise='disable',
+        noise_seed=42,
+        steps=n184[0],
+        cfg=n186[0],
+        sampler_name='euler',
+        scheduler='simple',
+        start_at_step=n185[0],
+        end_at_step=n184[0],
+        return_with_leftover_noise='disable',
+        model=n167[0],
+        positive=n169[0],
+        negative=n173[0],
+        latent_image=n170[0],
+    )
+    n162 = ctx.call_node(
+        'VAELoader',
+        vae_name='wan_2.1_vae.safetensors',
+    )
+    n172 = ctx.call_node(
+        'VAEDecode',
+        samples=n175[0],
+        vae=n162[0],
+    )
+    n171 = ctx.call_node(
+        'CreateVideo',
+        fps=n187[0],
+        bit_depth='auto',
+        color_space='sRGB',
+        codec='none',
+        images=n172[0],
+    )
+    args = {
+        'filename_prefix': 'novel_colab/test',
+        'format': 'auto',
+        'format.codec': 'auto',
+        'codec': 'auto',
+        'video': n171[0],
+    }
+    n80 = ctx.call_node('SaveVideo', **args)
+    return ctx.collect_outputs()

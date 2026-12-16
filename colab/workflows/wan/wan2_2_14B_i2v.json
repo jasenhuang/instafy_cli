@@ -1,0 +1,480 @@
+{
+  "profile": "wan/wan2_2_14B_i2v.json",
+  "graph": {
+    "97": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      }
+    },
+    "108": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "166",
+          0
+        ]
+      }
+    },
+    "165": {
+      "class_type": "WanImageToVideo",
+      "inputs": {
+        "width": [
+          "197",
+          0
+        ],
+        "height": [
+          "197",
+          1
+        ],
+        "length": [
+          "194",
+          1
+        ],
+        "batch_size": 1,
+        "positive": [
+          "171",
+          0
+        ],
+        "negative": [
+          "168",
+          0
+        ],
+        "vae": [
+          "173",
+          0
+        ],
+        "start_image": [
+          "97",
+          0
+        ]
+      }
+    },
+    "166": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": [
+          "193",
+          0
+        ],
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
+        "images": [
+          "170",
+          0
+        ]
+      }
+    },
+    "167": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5.000000000000001,
+        "model": [
+          "186",
+          0
+        ]
+      }
+    },
+    "168": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "174",
+          0
+        ]
+      }
+    },
+    "169": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      }
+    },
+    "170": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "182",
+          0
+        ],
+        "vae": [
+          "173",
+          0
+        ]
+      }
+    },
+    "171": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "clip": [
+          "174",
+          0
+        ]
+      }
+    },
+    "172": {
+      "class_type": "PrimitiveBoolean",
+      "inputs": {
+        "value": true
+      }
+    },
+    "173": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "wan_2.1_vae.safetensors"
+      }
+    },
+    "174": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "nsfw_wan_umt5-xxl_fp8_scaled.safetensors",
+        "type": "wan",
+        "device": "default"
+      }
+    },
+    "175": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "176": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+        "weight_dtype": "default"
+      }
+    },
+    "177": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 10
+      }
+    },
+    "178": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 3.5
+      }
+    },
+    "179": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_lightning_i2v_a14b_4steps_lora_low_fp16.safetensors",
+        "strength_model": 1.0000000000000002,
+        "model": [
+          "200",
+          0
+        ]
+      }
+    },
+    "180": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_lightning_i2v_a14b_4steps_lora_high_fp16.safetensors",
+        "strength_model": 1.0000000000000002,
+        "model": [
+          "199",
+          0
+        ]
+      }
+    },
+    "181": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "add_noise": "enable",
+        "noise_seed": 42,
+        "steps": [
+          "188",
+          0
+        ],
+        "cfg": [
+          "189",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": 0,
+        "end_at_step": [
+          "187",
+          0
+        ],
+        "return_with_leftover_noise": "enable",
+        "model": [
+          "167",
+          0
+        ],
+        "positive": [
+          "165",
+          0
+        ],
+        "negative": [
+          "165",
+          1
+        ],
+        "latent_image": [
+          "165",
+          2
+        ]
+      }
+    },
+    "182": {
+      "class_type": "KSamplerAdvanced",
+      "inputs": {
+        "add_noise": "disable",
+        "noise_seed": 42,
+        "steps": [
+          "188",
+          0
+        ],
+        "cfg": [
+          "189",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "start_at_step": [
+          "187",
+          0
+        ],
+        "end_at_step": [
+          "188",
+          0
+        ],
+        "return_with_leftover_noise": "disable",
+        "model": [
+          "190",
+          0
+        ],
+        "positive": [
+          "165",
+          0
+        ],
+        "negative": [
+          "165",
+          1
+        ],
+        "latent_image": [
+          "181",
+          0
+        ]
+      }
+    },
+    "183": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      }
+    },
+    "184": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 2
+      }
+    },
+    "185": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 4
+      }
+    },
+    "186": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "199",
+          0
+        ],
+        "on_true": [
+          "180",
+          0
+        ]
+      }
+    },
+    "187": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "177",
+          0
+        ],
+        "on_true": [
+          "184",
+          0
+        ]
+      }
+    },
+    "188": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "169",
+          0
+        ],
+        "on_true": [
+          "185",
+          0
+        ]
+      }
+    },
+    "189": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "178",
+          0
+        ],
+        "on_true": [
+          "183",
+          0
+        ]
+      }
+    },
+    "190": {
+      "class_type": "ModelSamplingSD3",
+      "inputs": {
+        "shift": 5.000000000000001,
+        "model": [
+          "191",
+          0
+        ]
+      }
+    },
+    "191": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "172",
+          0
+        ],
+        "on_false": [
+          "200",
+          0
+        ],
+        "on_true": [
+          "179",
+          0
+        ]
+      }
+    },
+    "192": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 5
+      }
+    },
+    "193": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 24
+      }
+    },
+    "194": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "floor (a * b + 1)",
+        "values.a": [
+          "192",
+          0
+        ],
+        "values.b": [
+          "193",
+          0
+        ]
+      }
+    },
+    "196": {
+      "class_type": "GetImageSize",
+      "inputs": {
+        "image": [
+          "97",
+          0
+        ]
+      }
+    },
+    "197": {
+      "class_type": "H3UpscaleSizeLD",
+      "inputs": {
+        "width": [
+          "196",
+          0
+        ],
+        "height": [
+          "196",
+          1
+        ],
+        "mode": "megapixels",
+        "megapixels": 1,
+        "multiple": 2,
+        "long_edge": 1440,
+        "align": 32
+      }
+    },
+    "199": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_t2v_doggy_style_high_14b.safetensors",
+        "strength_model": 1,
+        "model": [
+          "176",
+          0
+        ]
+      }
+    },
+    "200": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "wan2.2_t2v_doggy_style_low_14b.safetensors",
+        "strength_model": 1,
+        "model": [
+          "175",
+          0
+        ]
+      }
+    }
+  },
+  "models": [
+    "diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+    "diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+    "loras/wan2.2_lightning_i2v_a14b_4steps_lora_high_fp16.safetensors",
+    "loras/wan2.2_lightning_i2v_a14b_4steps_lora_low_fp16.safetensors",
+    "loras/wan2.2_t2v_doggy_style_high_14b.safetensors",
+    "loras/wan2.2_t2v_doggy_style_low_14b.safetensors",
+    "text_encoders/nsfw_wan_umt5-xxl_fp8_scaled.safetensors",
+    "vae/wan_2.1_vae.safetensors"
+  ],
+  "nodes": [
+    "ComfyUI-PlagueKind-Nodes"
+  ],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。"
+  ],
+  "source_sha256": "92cd3bc647ff1a79b56ea1b3fe22d09f76ea185ccc8a5b259a973ad3c4c733bc"
+}

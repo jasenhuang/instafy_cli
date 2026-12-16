@@ -1,0 +1,217 @@
+{
+  "name": "flux1_dev_t2i",
+  "kind": "image",
+  "description": "同步自 flux/flux1_dev_t2i.json",
+  "source": "flux/flux1_dev_t2i.json",
+  "syncedAt": "2026-12-14T08:41:30.959Z",
+  "bindings": {
+    "output": [
+      "9",
+      "filename_prefix"
+    ],
+    "prompt": [
+      "61",
+      "text"
+    ],
+    "width": [
+      "60",
+      "width"
+    ],
+    "height": [
+      "60",
+      "height"
+    ],
+    "seed": [
+      "62",
+      "seed"
+    ],
+    "steps": [
+      "74",
+      "value"
+    ],
+    "cfg": [
+      "75",
+      "value"
+    ]
+  },
+  "graph": {
+    "9": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "Flux.1_Dev",
+        "images": [
+          "63",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveImage"
+      }
+    },
+    "57": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "ae.safetensors"
+      },
+      "_meta": {
+        "title": "VAELoader"
+      }
+    },
+    "58": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "flux1-dev-fp8.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "UNETLoader"
+      }
+    },
+    "59": {
+      "class_type": "DualCLIPLoader",
+      "inputs": {
+        "clip_name1": "t5xxl_fp8_e4m3fn.safetensors",
+        "clip_name2": "clip_l.safetensors",
+        "type": "flux",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "DualCLIPLoader"
+      }
+    },
+    "60": {
+      "class_type": "EmptySD3LatentImage",
+      "inputs": {
+        "width": 736,
+        "height": 1280,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "instafy:size"
+      }
+    },
+    "61": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "Subject:\nBasking in the sea’s light in the shade of the rocks\n\nMain subject:\nAn beautiful asian woman in her twenties. She leans her back and shoulders against the large rock on the left. Her torso arches to the right, and her face tilts upward. Her arms cross above her head, and the water reaches up to around her knees.\n\nPerson and expression:\nClosed eyes, a slender nose pointing upward, slightly parted lips, and a sharply tapered chin. A serene expression, with her cheeks glowing in the sunlight. Her brown hair falls to just below her shoulders, with wispy bangs and wavy strands trailing down her back along the rock. Her warm beige skin is in direct sunlight. Her chest, arms, and thighs have a bright sheen, while the side facing the rock is deeply shadowed. Her skin is not made excessively pale.\n\nClothing and pose:\nA cream-colored, knitted triangle bikini. Thin straps tie around her neck and torso, with long ties knotted at both sides of her waist. Both elbows bend above her head, one forearm crosses over her head, and the other follows the rock. Her hands overlap behind her head. One knee extends slightly forward, and the lower parts of both legs are submerged in the clear, shallow water.\n\nBackground and lighting:\nLarge, rough rocks fill about half the frame, extending from the left foreground into the distance. The woman is pressed against the rock’s right edge, with blue shallows and rocks above the water to her right, and a low rocky shoreline in the distance. The upper half shows a clear blue sky with thin clouds.\n\nComposition and camera:\nA vertical 3:4 frame, viewed from a slightly low, nearly frontal angle, showing her from the head down to her legs beneath the water below the knees. A broad expanse of blue sky fills the space above her head. Her body is slightly left of center, and her feet are underwater and out of frame at the bottom.\n\nTexture and style:\nA vivid seaside photograph on a sunny day. The water’s clarity and white reflections, the rocks’ pronounced contours and the warm sheen of her skin, and the highly saturated blue sky and sea.",
+        "clip": [
+          "59",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:prompt"
+      }
+    },
+    "62": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 463903489870999,
+        "steps": [
+          "74",
+          0
+        ],
+        "cfg": [
+          "75",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1,
+        "model": [
+          "66",
+          0
+        ],
+        "positive": [
+          "61",
+          0
+        ],
+        "negative": [
+          "70",
+          0
+        ],
+        "latent_image": [
+          "60",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:seed"
+      }
+    },
+    "63": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "62",
+          0
+        ],
+        "vae": [
+          "57",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
+      }
+    },
+    "66": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "flux_asian_mix_v195.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "71",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "70": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "61",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "ConditioningZeroOut"
+      }
+    },
+    "71": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX-v7.safetensors",
+        "strength_model": 0.7,
+        "model": [
+          "58",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "74": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 20
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "75": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 1
+      },
+      "_meta": {
+        "title": "instafy:cfg"
+      }
+    }
+  }
+}

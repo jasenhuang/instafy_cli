@@ -1,0 +1,175 @@
+{
+  "profile": "pony/pony_t2i.json",
+  "graph": {
+    "1": {
+      "class_type": "CheckpointLoaderSimple",
+      "inputs": {
+        "ckpt_name": "YouR_Asian_GF_V4.safetensors"
+      }
+    },
+    "2": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "An origami bird moves gently in soft daylight, fixed camera, natural ambience.",
+        "clip": [
+          "8",
+          0
+        ]
+      }
+    },
+    "3": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "8",
+          0
+        ]
+      }
+    },
+    "4": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 512,
+        "height": 768,
+        "batch_size": 1
+      }
+    },
+    "5": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": [
+          "11",
+          0
+        ],
+        "cfg": [
+          "10",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 1,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "2",
+          0
+        ],
+        "negative": [
+          "3",
+          0
+        ],
+        "latent_image": [
+          "4",
+          0
+        ]
+      }
+    },
+    "6": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "13",
+          0
+        ],
+        "vae": [
+          "15",
+          0
+        ]
+      }
+    },
+    "7": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "filename_prefix": "novel_colab/test",
+        "images": [
+          "6",
+          0
+        ]
+      }
+    },
+    "8": {
+      "class_type": "CLIPSetLastLayer",
+      "inputs": {
+        "stop_at_clip_layer": -2,
+        "clip": [
+          "1",
+          1
+        ]
+      }
+    },
+    "10": {
+      "class_type": "PrimitiveFloat",
+      "inputs": {
+        "value": 7
+      }
+    },
+    "11": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 28
+      }
+    },
+    "12": {
+      "class_type": "LatentUpscaleBy",
+      "inputs": {
+        "upscale_method": "nearest-exact",
+        "scale_by": 1.5,
+        "samples": [
+          "5",
+          0
+        ]
+      }
+    },
+    "13": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": 42,
+        "steps": 15,
+        "cfg": [
+          "10",
+          0
+        ],
+        "sampler_name": "euler",
+        "scheduler": "normal",
+        "denoise": 0.5,
+        "model": [
+          "1",
+          0
+        ],
+        "positive": [
+          "2",
+          0
+        ],
+        "negative": [
+          "3",
+          0
+        ],
+        "latent_image": [
+          "12",
+          0
+        ]
+      }
+    },
+    "15": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "sdxl_vae.safetensors"
+      }
+    }
+  },
+  "models": [
+    "checkpoints/YouR_Asian_GF_V4.safetensors",
+    "vae/sdxl_vae.safetensors"
+  ],
+  "nodes": [],
+  "missing_model_names": [],
+  "ambiguous_model_paths": {},
+  "changes": [
+    "默认提示词、种子和素材名已清理；不复制 novel 的参考素材。"
+  ],
+  "source_sha256": "3915bc6ff9a18a0a97aba88fa91b1e00cf46499b5edca03530da0d59722199db"
+}
