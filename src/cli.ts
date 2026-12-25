@@ -3,8 +3,16 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ComfyClient, ComfyError, assertSuccess, collectOutputs, type HistoryEntry, type QueueState } from "./client.js";
 import { COLAB_HELP, ColabUsageError, runColabCli } from "./colab.js";
+import {
+  applyDirectorInputs,
+  directorTaskKey,
+  findDirectorNode,
+  isVideoTimelineTask,
+  usesDirectorTimeline,
+} from "./director.js";
 import { syncWorkflows } from "./sync.js";
 import { DEFAULT_URL, loadConfig, resolveBaseUrl, resolveOutDir, resolveTimeout } from "./config.js";
+import { probeVideoFile, type VideoMeta } from "./video-probe.js";
 import {
   buildGraph,
   dropMediaSlots,
@@ -66,6 +74,8 @@ interface Options {
   /** 强制当视频/音频传 */
   refVideos?: string[];
   refAudios?: string[];
+  /** 姿态控制参考视频（绑定 instafy:pose；不传时若工作流声明了 instafy:pose 且传了 --ref-video，则自动复用首个参考视频） */
+  pose?: string;
   negative?: string;
   workflow?: string;
   out?: string;
@@ -102,6 +112,7 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   -r, --ref <文件>          参考文件，可重复；图片/视频/音频按扩展名自动识别
       --ref-video <文件>    参考视频（-rv），可重复
       --ref-audio <文件>    参考音频（-ra），可重复
+      --pose <文件>         姿态参考视频（绑定 instafy:pose；不传时默认复用首个 --ref-video）
   -n, --negative <文本>     反向提示词
   -w, --workflow <名称|路径> 工作流名称、相对路径（wan/wan2_2_14B_t2v）或 JSON 路径
       --width <像素>        宽度        --height <像素>  高度
@@ -234,6 +245,7 @@ async function uniqueTarget(dir: string, filename: string): Promise<string> {
 const PARAM_LABELS: Partial<Record<ParamKey, string>> = {
   prompt: "--prompt",
   negative: "--negative",
+  pose: "--pose",
   width: "--width",
   height: "--height",
   seed: "--seed",
@@ -340,17 +352,43 @@ async function generate(kind: WorkflowKind | undefined, opts: Options, workflowS
       );
     }
   }
+  if (opts.pose && !workflow.bindings.pose) {
+    throw new UsageError(`工作流 ${workflow.name} 不支持 --pose（未声明 instafy:pose 节点标题）`);
+  }
+
+  const directorMode = usesDirectorTimeline(workflow.graph);
+  const directorRef = directorMode ? findDirectorNode(workflow.graph) : undefined;
+  const directorTask = directorRef ? directorTaskKey(directorRef.node) : undefined;
+
+  if (directorMode && directorTask && isVideoTimelineTask(directorTask) && provided.video.length === 0) {
+    throw new UsageError(
+      `工作流 ${workflow.name} 是 ${directorTask} 模式，请用 --ref-video（或 --ref）提供参考视频`,
+    );
+  }
+
   // 某类没传就不填，槽位在提交前剪掉；一个参考文件都没传也允许——NoctQ*/qwen* 这类工作流有空图可跑
   const declared = MEDIA_KINDS.filter((media) => slots[media].length > 0);
   for (const media of declared) {
-    if (provided[media].length === 0) {
+    if (provided[media].length === 0 && !directorMode) {
       log(`提示：没传参考${MEDIA_LABELS[media]}，工作流 ${workflow.name} 的 ${slots[media].length} 个槽位已剪掉`);
     }
   }
-  if (!prompt && totalRefs(counts) === 0) {
+  if (!prompt && totalRefs(counts) === 0 && !opts.pose) {
     throw new UsageError(
-      "请提供提示词（--prompt 或直接跟在命令后面），或用 --ref / --ref-video / --ref-audio 提供参考文件",
+      "请提供提示词（--prompt 或直接跟在命令后面），或用 --ref / --ref-video / --ref-audio / --pose 提供参考文件",
     );
+  }
+
+  // Director 的 v2v/rv2v 模式需要主参考视频的宽高、帧率、总帧数：纯本地解析容器头，不依赖 ffprobe 或插件接口
+  const videoMetas: VideoMeta[] = [];
+  if (directorMode && directorTask && isVideoTimelineTask(directorTask)) {
+    for (const file of provided.video.slice(0, 1)) {
+      const meta = await probeVideoFile(file);
+      videoMetas.push(meta);
+      log(
+        `解析参考视频 ${file}：${meta.width}×${meta.height}，${meta.fps.toFixed(2)} fps，${meta.frameCount} 帧（${meta.duration.toFixed(1)} 秒）`,
+      );
+    }
   }
 
   // seed 不传时只在工作流支持 seed 的情况下随机生成；不支持就不塞，避免误报
@@ -370,17 +408,49 @@ async function generate(kind: WorkflowKind | undefined, opts: Options, workflowS
   warnUnsupported(workflow, params);
 
   const client = new ComfyClient(resolveBaseUrl(opts.url, process.env, config));
+  const uploaded: Record<MediaKind, string[]> = { image: [], video: [], audio: [] };
 
   for (const media of MEDIA_KINDS) {
     for (const [index, file] of provided[media].entries()) {
       log(`上传参考${MEDIA_LABELS[media]} ${file} …`);
-      params[slots[media][index]] = await client.uploadMedia(file);
+      const remotePath = await client.uploadMedia(file);
+      uploaded[media].push(remotePath);
+      params[slots[media][index]] = remotePath;
+    }
+  }
+
+  // instafy:pose：显式传 --pose 时单独上传，否则默认复用首个参考视频
+  if (workflow.bindings.pose) {
+    if (opts.pose) {
+      log(`上传姿态参考视频 ${opts.pose} …`);
+      params.pose = await client.uploadMedia(opts.pose);
+    } else if (uploaded.video[0]) {
+      params.pose = uploaded.video[0];
     }
   }
 
   const graph = buildGraph(workflow, params);
-  // 没传的槽位直接剪掉；被牵连缺必填输入的节点也一起清掉
-  const unusedSlots = MEDIA_KINDS.flatMap((media) => slots[media].slice(provided[media].length));
+  if (directorMode) {
+    applyDirectorInputs(graph, {
+      prompt,
+      width: opts.width,
+      height: opts.height,
+      fps: opts.fps,
+      seconds: opts.seconds,
+      images: uploaded.image,
+      videos: uploaded.video,
+      videoMetas,
+      audios: uploaded.audio,
+    });
+  }
+
+  // 没传的槽位直接剪掉；被牵连缺必填输入的节点也一起清掉（仅处理有实际节点 binding 的槽位）
+  const unusedSlots = MEDIA_KINDS.flatMap((media) =>
+    slots[media].slice(provided[media].length).filter((key) => Boolean(workflow.bindings[key])),
+  );
+  if (workflow.bindings.pose && !params.pose) {
+    unusedSlots.push("pose");
+  }
   if (unusedSlots.length > 0) {
     const info = await client.objectInfo();
     // 自动增长的输入组（如 TextEncodeQwenImage21 的 images.*）一个子输入都没有时，
@@ -513,7 +583,7 @@ async function listWorkflows(): Promise<void> {
 
   const names = [...workflows.values()].map((workflow) => workflow.name);
   const nameWidth = Math.max(16, ...names.map((name) => name.length));
-  const paramOrder: ParamKey[] = ["negative", "width", "height", "seconds", "fps", "steps", "cfg", "seed"];
+  const paramOrder: ParamKey[] = ["negative", "pose", "width", "height", "seconds", "fps", "steps", "cfg", "seed"];
 
   process.stdout.write(
     `共 ${workflows.size} 个工作流（img / vid / aud = 参考图 / 视频 / 音频槽位数，` +
@@ -524,7 +594,8 @@ async function listWorkflows(): Promise<void> {
   )) {
     process.stdout.write(`\n${group}\n`);
     for (const workflow of list) {
-      const params = paramOrder.filter((key) => workflow.bindings[key]);
+      const supported = new Set(supportedParams(workflow));
+      const params = paramOrder.filter((key) => supported.has(key));
       const flags = params.map((key) => `--${key}`).join(" ");
       const ref = MEDIA_KINDS.map((media) => {
         const count = mediaSlotKeys(workflow, media).length;

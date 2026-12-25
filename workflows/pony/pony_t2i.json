@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 pony/pony_t2i.json",
   "source": "pony/pony_t2i.json",
-  "syncedAt": "2026-12-25T06:45:27.894Z",
+  "syncedAt": "2026-12-25T11:37:23.589Z",
   "bindings": {
     "output": [
       "7",

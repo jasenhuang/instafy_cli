@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 wan/wan_animate2_v2v.json",
   "source": "wan/wan_animate2_v2v.json",
-  "syncedAt": "2026-12-25T06:45:27.891Z",
+  "syncedAt": "2026-12-25T11:37:23.569Z",
   "bindings": {
     "output": [
       "610",
@@ -357,12 +357,7 @@
     "261:243": {
       "class_type": "ResizeImageMaskNode",
       "inputs": {
-        "input": [
-          "261:241",
-          0
-        ],
-        "resize_type": 482,
-        "scale_method": 854,
+        "resize_type": "scale dimensions",
         "resize_type.width": [
           "866",
           0
@@ -370,6 +365,12 @@
         "resize_type.height": [
           "866",
           1
+        ],
+        "resize_type.crop": "center",
+        "scale_method": "area",
+        "input": [
+          "261:241",
+          0
         ]
       },
       "_meta": {
@@ -391,12 +392,7 @@
     "261:244": {
       "class_type": "ResizeImageMaskNode",
       "inputs": {
-        "input": [
-          "189",
-          0
-        ],
-        "resize_type": 481,
-        "scale_method": 854,
+        "resize_type": "scale dimensions",
         "resize_type.width": [
           "261:256",
           0
@@ -404,6 +400,12 @@
         "resize_type.height": [
           "261:256",
           1
+        ],
+        "resize_type.crop": "center",
+        "scale_method": "area",
+        "input": [
+          "189",
+          0
         ]
       },
       "_meta": {

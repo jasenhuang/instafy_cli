@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 pi-H3/pi_h3_r2v.json",
   "source": "pi-H3/pi_h3_r2v.json",
-  "syncedAt": "2026-12-25T06:45:27.888Z",
+  "syncedAt": "2026-12-25T11:37:23.556Z",
   "bindings": {
     "output": [
       "197",

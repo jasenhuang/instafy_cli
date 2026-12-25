@@ -58,8 +58,9 @@ instafy status 3f1c0d2e --wait --json --timeout 600
 | --- | --- |
 | `-p, --prompt <文本>` | 提示词，也可以直接跟在 `image` / `video` 后面 |
 | `-r, --ref <文件>` | 参考文件，可重复；按扩展名自动分流成图片 / 视频 / 音频（`.mp4`/`.mov`/`.webm` 等算视频，`.mp3`/`.wav`/`.m4a` 等算音频，其余算图片）。顺序对应工作流声明的 `image1..image10`，统一上传到 `input/instafy/`；没传到的槽位会连同对应 `LoadImage` 一起剪掉，不会回退到工作流里的默认图 |
-| `--ref-video <文件>`（`-rv`） | 参考视频，可重复，最多 3 个（顺序对应 `video1..video3`，写进 `LoadVideo` 的 `file` 字段） |
+| `--ref-video <文件>`（`-rv`） | 参考视频，可重复，最多 3 个（顺序对应 `video1..video3`，写进 `LoadVideo` 的 `file` 字段；`MiniMaxH3Director` 的 `v2v`/`rv2v` 模式会自动解析本地视频头并更新 `timeline_data`） |
 | `--ref-audio <文件>`（`-ra`） | 参考音频，可重复，最多 3 个（顺序对应 `audio1..audio3`，写进 `LoadAudio` 的 `audio` 字段） |
+| `--pose <文件>` | 姿态参考视频（绑定 `instafy:pose`）；不传时若工作流声明了 `instafy:pose` 且传了 `--ref-video`，默认自动复用首个参考视频 |
 | `-n, --negative <文本>` | 反向提示词（部分工作流支持，如 Wan 视频、Z-Image） |
 | `-w, --workflow <名称\|路径>` | 工作流名称（如 `zimage_turbo_t2i`）、相对路径（如 `wan/wan2_2_14B_t2v`），或 JSON 文件路径 |
 | `--width` / `--height` | 输出尺寸；视频要求 16 的倍数 |
@@ -164,6 +165,7 @@ instafy sync --prune        # 同时删除远端已不存在的工作流文件
 | `instafy:negative` | 反向文本节点 | `negative_prompt` / `negative` / `text` |
 | `instafy:image1` … `instafy:image10` | `LoadImage` | `image` |
 | `instafy:video1` … `instafy:video3` | `LoadVideo` / `VHS_LoadVideo` | `file` / `video` / `filename` |
+| `instafy:pose` | `LoadVideo` / `VHS_LoadVideo`（姿态骨架源） | `file` / `video` / `filename`（`--pose` 覆盖，不传默认复用首个 `--ref-video`） |
 | `instafy:audio1` … `instafy:audio3` | `LoadAudio` / `VHS_LoadAudio` | `audio` / `file` / `filename` |
 | `instafy:size` | `EmptyLatentImage` 之类 | `width` + `height` |
 | `instafy:seed` | 采样器 / `RandomNoise` | `seed` / `noise_seed` |

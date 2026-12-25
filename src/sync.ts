@@ -4,6 +4,7 @@ import path from "node:path";
 import { ComfyClient, type PromptGraph } from "./client.js";
 import { convertWorkflow, type NodeSchema } from "./convert.js";
 import { loadConfig, resolveBaseUrl, resolveWorkflowsDir } from "./config.js";
+import { findDirectorNode, hasExternalDirectorGroups } from "./director.js";
 import {
   MEDIA_KINDS,
   MEDIA_PARAMS,
@@ -16,7 +17,7 @@ import {
 
 const MANIFEST_FILE = ".instafy-sync.json";
 /** 绑定规则变化时递增：版本不一致时已跟踪的文件即使内容没变也重新转换 */
-const SYNC_VERSION = 3;
+const SYNC_VERSION = 5;
 /** ComfyUI user/default 下的相对目录，对应 ~/ComfyUI/user/default/workflows */
 const DEFAULT_DIR = "workflows";
 
@@ -108,6 +109,7 @@ const TITLE_BY_PARAM: Partial<Record<ParamKey, string>> = {
   prompt: "instafy:prompt",
   negative: "instafy:negative",
   image: "instafy:image",
+  pose: "instafy:pose",
   width: "instafy:size",
   height: "instafy:size",
   seed: "instafy:seed",
@@ -161,6 +163,7 @@ function mediaKindOf(param: ParamKey): MediaKind | undefined {
 }
 
 function fieldsOf(param: ParamKey, fallback?: string[]): string[] {
+  if (param === "pose") return MEDIA_FIELDS.video;
   const media = mediaKindOf(param);
   if (media) return MEDIA_FIELDS[media];
   return fallback ?? PARAM_FIELDS[param] ?? [];
@@ -190,6 +193,7 @@ const BIND_PARAMS: ParamKey[] = [
   "cfg",
   "fps",
   "seconds",
+  "pose",
   ...MEDIA_PARAMS.image,
   ...MEDIA_PARAMS.video,
   ...MEDIA_PARAMS.audio,
@@ -201,7 +205,7 @@ function titleOf(graph: PromptGraph, id: string): string {
 }
 
 /** 按节点标题解析绑定；不认标题的工作流不会有任何参数。 */
-function bindByTitles(graph: PromptGraph): Guess {
+export function bindByTitles(graph: PromptGraph): Guess {
   const warnings: string[] = [];
   const roots = allSaveNodes(graph);
   if (roots.length === 0) warnings.push("没有找到 Save 节点，无法确定产出");
@@ -253,16 +257,38 @@ function bindByTitles(graph: PromptGraph): Guess {
 
   for (const param of BIND_PARAMS) bind(param);
 
-  // 多槽位工作流通常只接其中几路，2 号以后的缺失不算问题；video1/audio1 只在确实有该媒体标题时才要求
+  // MiniMaxH3Director 内置 timeline_data 面板：未显式打标题的参数自动绑定到 Director 节点
+  const director = findDirectorNode(graph);
+  if (director && ids.has(director.id) && !hasExternalDirectorGroups(director.node)) {
+    const directorScalars: Array<[ParamKey, string]> = [
+      ["prompt", "global_prompt"],
+      ["seed", "seed"],
+      ["steps", "steps"],
+      ["cfg", "cfg"],
+      ["fps", "frame_rate"],
+      ["width", "width"],
+      ["height", "height"],
+    ];
+    for (const [param, field] of directorScalars) {
+      if (bindings[param]) continue;
+      const value = director.node.inputs[field];
+      if (value === undefined || isLink(value)) continue;
+      bindings[param] = [director.id, field];
+    }
+  }
+
+  // 多槽位工作流通常只接其中几路，2 号以后的缺失不算问题；video1/audio1/pose 只在确实打了对应标题时才要求
   const hasKindTitle = (kind: MediaKind) => titled.some((id) => titleOf(graph, id).startsWith(`instafy:${kind}`));
+  const hasPoseTitle = titled.some((id) => titleOf(graph, id) === TITLE_BY_PARAM.pose);
   const required = BIND_PARAMS.filter((param) => {
+    if (param === "pose") return hasPoseTitle;
     if (/^(image|video|audio)([2-9]|10)$/.test(param)) return false;
     const slotOne = /^(video|audio)1$/.exec(param);
     if (slotOne) return hasKindTitle(slotOne[1] as MediaKind);
     return true;
   });
   const missing = required.filter((param) => !bindings[param]);
-  if (missing.length > 0) {
+  if (missing.length > 0 && !(director && ids.has(director.id))) {
     warnings.push(
       titled.length > 0
         ? `未绑定 ${missing.join("/")}（需要时给对应节点加 instafy:* 标题）`
@@ -270,18 +296,21 @@ function bindByTitles(graph: PromptGraph): Guess {
     );
   }
 
-  // 有视频/音频载入节点却没打标题时，命令行的 --ref-video / --ref-audio 没法用
+  // 有视频/音频载入节点却没打标题时，命令行的 --ref-video / --ref-audio / --pose 没法用
   for (const media of MEDIA_KINDS) {
     if (MEDIA_PARAMS[media].some((param) => bindings[param])) continue;
+    if (media === "video" && bindings.pose) continue;
     const unlabeled = [...ids].filter(
       (id) =>
         MEDIA_LOAD_NODES[media].includes(graph[id].class_type) &&
-        !titleOf(graph, id).startsWith(`instafy:${media}`),
+        !titleOf(graph, id).startsWith(`instafy:${media}`) &&
+        !(media === "video" && titleOf(graph, id) === TITLE_BY_PARAM.pose),
     );
     if (unlabeled.length > 0) {
+      const hint = media === "video" ? "instafy:video1（或 instafy:pose）" : `instafy:${media}1`;
       warnings.push(
-        `有 ${unlabeled.length} 个${media === "image" ? "图片" : media === "video" ? "视频" : "音频"}载入节点没打 instafy:${media}1 标题，` +
-          `${media === "image" ? "--ref" : media === "video" ? "--ref-video" : "--ref-audio"} 用不了`,
+        `有 ${unlabeled.length} 个${media === "image" ? "图片" : media === "video" ? "视频" : "音频"}载入节点没打 ${hint} 标题，` +
+          `${media === "image" ? "--ref" : media === "video" ? "--ref-video / --pose" : "--ref-audio"} 用不了`,
       );
     }
   }

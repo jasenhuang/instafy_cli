@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 minimax_h3/minimax_h3_r2v.json",
   "source": "minimax_h3/minimax_h3_r2v.json",
-  "syncedAt": "2026-12-25T06:45:27.883Z",
+  "syncedAt": "2026-12-25T11:37:23.545Z",
   "bindings": {
     "output": [
       "92",
@@ -467,15 +467,16 @@
     "182": {
       "class_type": "MinimaxH3LatentUpscaler3D",
       "inputs": {
+        "model_name": "minimax_h3_latent_upscaler_3d_fp16.safetensors",
+        "mode": "scale by multiplier",
+        "mode.scale": 1.5,
+        "align": 32,
+        "device": "cuda",
+        "precision": "fp16",
         "latent": [
           "183",
           0
-        ],
-        "model_name": "scale by multiplier",
-        "mode": 1.5,
-        "align": 32,
-        "device": "cuda",
-        "precision": "fp16"
+        ]
       },
       "_meta": {
         "title": "MinimaxH3LatentUpscaler3D"

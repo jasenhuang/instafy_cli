@@ -53,26 +53,21 @@ interface UiWorkflow {
   definitions?: { subgraphs?: SubgraphDef[] };
 }
 
-/** 只能由连线提供、不会出现在 widgets_values 里的类型 */
-const LINK_ONLY = new Set([
-  "MODEL",
-  "CLIP",
-  "VAE",
-  "IMAGE",
-  "MASK",
-  "AUDIO",
-  "LATENT",
-  "CONDITIONING",
-  "SAMPLER",
-  "SIGMAS",
-  "GUIDER",
-  "NOISE",
-  "VIDEO",
-  "CLIP_VISION",
-  "CONTROL_NET",
-  "STYLE_MODEL",
-  "COMFY_AUTOGROW_V3",
+/** 会出现在 widgets_values 里的基础控件类型；其余自定义类型（含 MODEL/MMX_DIR_* 等）均视为纯连线 */
+const WIDGET_TYPES = new Set([
+  "INT",
+  "FLOAT",
+  "STRING",
+  "BOOLEAN",
+  "COMBO",
+  "COMFY_DYNAMICCOMBO_V3",
+  "BDGROUP",
+  "COLOR",
+  "CURVE",
 ]);
+
+/** control_after_generate 附加的隐藏控件取值 */
+const CONTROL_AFTER_GENERATE = new Set(["fixed", "increment", "decrement", "randomize"]);
 
 /** 纯前端节点：没有服务端 schema，不会进入 /prompt */
 const SKIP_TYPES = new Set([
@@ -289,9 +284,10 @@ function flattenWorkflow(wf: UiWorkflow): UiWorkflow {
   return out;
 }
 
-function isWidgetType(type: string | string[]): boolean {
+function isWidgetType(type: string | string[], meta?: Record<string, unknown>): boolean {
+  if (meta?.forceInput === true) return false;
   if (Array.isArray(type)) return true; // COMBO 的取值列表
-  return !LINK_ONLY.has(type);
+  return WIDGET_TYPES.has(type);
 }
 
 interface Slot {
@@ -308,12 +304,47 @@ function slotsOf(schema: NodeSchema | undefined): Slot[] {
     if (!defs) continue;
     for (const [name, spec] of Object.entries(defs)) {
       const type = spec[0];
-      if (!isWidgetType(type)) continue;
       const meta = spec[1] && typeof spec[1] === "object" ? (spec[1] as Record<string, unknown>) : {};
+      if (!isWidgetType(type, meta)) continue;
       slots.push({ name, type, eatsExtra: Boolean(meta.control_after_generate), meta });
     }
   }
   return slots;
+}
+
+type MatchKind = "exact" | "compat" | "mismatch";
+
+function matchSlotValue(slot: Slot, value: unknown): MatchKind {
+  if (Array.isArray(slot.type)) {
+    if (slot.type.includes(value as string)) return "exact";
+    // 模型/LoRA 等下拉列表允许引用服务器尚未安装的文件名，但排除数字/布尔和 control_after_generate 关键字
+    if (typeof value === "string" && !CONTROL_AFTER_GENERATE.has(value)) return "compat";
+    return "mismatch";
+  }
+  switch (slot.type) {
+    case "COMBO": {
+      const options = Array.isArray(slot.meta.options) ? (slot.meta.options as unknown[]) : undefined;
+      if (options?.includes(value)) return "exact";
+      if (typeof value === "string" && !CONTROL_AFTER_GENERATE.has(value)) return "compat";
+      if (!options && typeof value === "number") return "compat";
+      return "mismatch";
+    }
+    case "COMFY_DYNAMICCOMBO_V3": {
+      const options = (slot.meta.options as DynamicOption[] | undefined) ?? [];
+      return options.some((item) => item?.key === value) ? "exact" : "mismatch";
+    }
+    case "BOOLEAN":
+      return typeof value === "boolean" ? "exact" : "mismatch";
+    case "INT":
+    case "FLOAT":
+      return typeof value === "number" && Number.isFinite(value) ? "exact" : "mismatch";
+    case "STRING":
+    case "BDGROUP":
+    case "COLOR":
+      return typeof value === "string" ? "exact" : "mismatch";
+    default:
+      return "compat";
+  }
 }
 
 /** widgets_values 位置映射；动态下拉的子控件按 "format.xxx" 名字继续消费。 */
@@ -329,10 +360,27 @@ function assignWidgets(schema: NodeSchema | undefined, values: unknown[], inputs
         return;
       }
       const full = prefix + slot.name;
+      let match = matchSlotValue(slot, values[index]);
+      if (match === "mismatch") {
+        // 部分前端扩展会重排 widgets 或插入 DOM 控件，向后小范围探测重新对齐
+        let found = -1;
+        const limit = Math.min(values.length, index + 5);
+        for (let probe = index + 1; probe < limit; probe += 1) {
+          if (matchSlotValue(slot, values[probe]) === "exact") {
+            found = probe;
+            break;
+          }
+        }
+        if (found === -1) continue;
+        index = found;
+        match = "exact";
+      }
       const value = values[index];
       index += 1;
       inputs[full] = value;
-      if (slot.eatsExtra) index += 1;
+      if (slot.eatsExtra && index < values.length && typeof values[index] === "string" && CONTROL_AFTER_GENERATE.has(values[index] as string)) {
+        index += 1;
+      }
 
       if (slot.type === "COMFY_DYNAMICCOMBO_V3") {
         const option = ((slot.meta.options as DynamicOption[] | undefined) ?? []).find((item) => item?.key === value);
@@ -386,7 +434,7 @@ function fillDefaults(
         }
         continue;
       }
-      if (typeof type === "string" && LINK_ONLY.has(type)) continue;
+      if (!isWidgetType(type, meta)) continue;
       if (full in inputs) continue;
       if ("default" in meta) inputs[full] = meta.default;
     }

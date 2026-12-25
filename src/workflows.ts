@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PromptGraph } from "./client.js";
 import { loadConfig, resolveWorkflowsDir } from "./config.js";
+import { directorMediaSlotCounts, findDirectorNode, usesDirectorTimeline } from "./director.js";
 
 export type WorkflowKind = "image" | "video";
 
@@ -39,6 +40,7 @@ export type ParamKey =
   /** 旧格式兼容：等价于 image1 */
   | "image"
   | MediaParam
+  | "pose"
   | "width"
   | "height"
   | "seed"
@@ -63,10 +65,16 @@ export const MEDIA_PARAMS: Record<MediaKind, ParamKey[]> = {
   audio: SLOT_INDEXES.audio.map((index) => `audio${index}` as ParamKey),
 };
 
-/** 工作流声明的某类参考槽位（旧的 image binding 视为单张参考图） */
+/** 工作流声明的某类参考槽位（旧的 image binding 视为单张参考图；Director 工作流附加 timeline_data 槽位） */
 export function mediaSlotKeys(workflow: Workflow, kind: MediaKind): ParamKey[] {
   const slots = MEDIA_PARAMS[kind].filter((key) => workflow.bindings[key]);
   if (kind === "image" && slots.length === 0 && workflow.bindings.image) return ["image"];
+  if (usesDirectorTimeline(workflow.graph)) {
+    const dirCount = directorMediaSlotCounts(workflow.graph)[kind];
+    if (dirCount > slots.length) {
+      return MEDIA_PARAMS[kind].slice(0, dirCount);
+    }
+  }
   return slots;
 }
 
@@ -274,10 +282,11 @@ export function dropMediaSlots(
   keys: ParamKey[],
   requiredFields: (classType: string) => string[],
 ): void {
+  const directorId = findDirectorNode(graph)?.id;
   const doomed = new Set<string>();
   for (const key of keys) {
     const binding = workflow.bindings[key];
-    if (binding) doomed.add(binding[0]);
+    if (binding && binding[0] !== directorId) doomed.add(binding[0]);
   }
   const queue = [...doomed];
   while (queue.length > 0) {
@@ -308,5 +317,13 @@ export function dropMediaSlots(
 }
 
 export function supportedParams(workflow: Workflow): ParamKey[] {
-  return (Object.keys(workflow.bindings) as ParamKey[]).filter((k) => k !== "output");
+  const keys = new Set<ParamKey>(
+    (Object.keys(workflow.bindings) as ParamKey[]).filter((k) => k !== "output"),
+  );
+  if (usesDirectorTimeline(workflow.graph)) {
+    for (const key of ["prompt", "width", "height", "seconds", "fps"] as const) {
+      keys.add(key);
+    }
+  }
+  return [...keys];
 }

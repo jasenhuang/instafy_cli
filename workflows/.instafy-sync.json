@@ -1,125 +1,119 @@
 {
-  "version": 3,
+  "version": 5,
   "entries": {
     "flux/flux1_dev_t2i.json": {
       "file": "flux/flux1_dev_t2i.json",
       "name": "flux1_dev_t2i",
       "sha1": "5c761aef93af4e3a1b5cf4ead72e52198432158b",
-      "syncedAt": "2026-12-25T06:45:27.878Z"
+      "syncedAt": "2026-12-25T11:37:23.523Z"
     },
     "flux/flux2_klein_t2i.json": {
       "file": "flux/flux2_klein_t2i.json",
       "name": "flux2_klein_t2i",
       "sha1": "c28c2151e47c75a42b5a89ccd7c6772241f2fc53",
-      "syncedAt": "2026-12-25T06:45:27.878Z"
+      "syncedAt": "2026-12-25T11:37:23.527Z"
     },
     "flux/flux2_klein_i2i.json": {
       "file": "flux/flux2_klein_i2i.json",
       "name": "flux2_klein_i2i",
       "sha1": "de98ac16dd512fc6d48f88086d9398cebe1dc357",
-      "syncedAt": "2026-12-25T06:45:27.879Z"
+      "syncedAt": "2026-12-25T11:37:23.531Z"
     },
     "minimax_h3/minimax_h3_controlnet_pose.json": {
       "file": "minimax_h3/minimax_h3_controlnet_pose.json",
       "name": "minimax_h3_controlnet_pose",
       "sha1": "075546b891175447fe77835a072ebff0a6d65767",
-      "syncedAt": "2026-12-25T06:45:27.881Z"
+      "syncedAt": "2026-12-25T11:37:23.538Z"
     },
     "minimax_h3/minimax_h3_i2v.json": {
       "file": "minimax_h3/minimax_h3_i2v.json",
       "name": "minimax_h3_i2v",
       "sha1": "526fd2b8f44db98ba4ccb7008063e826b3d82967",
-      "syncedAt": "2026-12-25T06:45:27.882Z"
+      "syncedAt": "2026-12-25T11:37:23.542Z"
     },
     "minimax_h3/minimax_h3_r2v.json": {
       "file": "minimax_h3/minimax_h3_r2v.json",
       "name": "minimax_h3_r2v",
       "sha1": "e335918936fa53ded8d625d4e9be6a0f4f4df8df",
-      "syncedAt": "2026-12-25T06:45:27.883Z"
+      "syncedAt": "2026-12-25T11:37:23.546Z"
     },
     "minimax_h3_director/minimax_h3_director_rv2v.json": {
       "file": "minimax_h3_director/minimax_h3_director_rv2v.json",
       "name": "minimax_h3_director_rv2v",
-      "sha1": "c7a017e53cdf7f55f130f8d4382e903725cce2f9",
-      "syncedAt": "2026-12-25T06:45:27.885Z"
-    },
-    "minimax_h3_director/minimax_h3_director_rv2v_pose.json": {
-      "file": "minimax_h3_director/minimax_h3_director_rv2v_pose.json",
-      "name": "minimax_h3_director_rv2v_pose",
-      "sha1": "4cc0722976c13dab54c363baeaa106298b2677cf",
-      "syncedAt": "2026-12-25T06:45:27.886Z"
+      "sha1": "8982a35d7372812cf30c01a670cbcf9f42f873fc",
+      "syncedAt": "2026-12-25T11:37:23.551Z"
     },
     "pi-H3/pi_h3_i2v.json": {
       "file": "pi-H3/pi_h3_i2v.json",
       "name": "pi_h3_i2v",
       "sha1": "af1fa8bf9a638d16aac8bab4df1678d658275128",
-      "syncedAt": "2026-12-25T06:45:27.887Z"
+      "syncedAt": "2026-12-25T11:37:23.554Z"
     },
     "pi-H3/pi_h3_r2v.json": {
       "file": "pi-H3/pi_h3_r2v.json",
       "name": "pi_h3_r2v",
       "sha1": "45ed9207afa897e788a3d1e8a0b9ad6cf93f0da1",
-      "syncedAt": "2026-12-25T06:45:27.888Z"
+      "syncedAt": "2026-12-25T11:37:23.557Z"
     },
     "itx/ltx-2b-t2v.json": {
       "file": "itx/ltx-2b-t2v.json",
       "name": "ltx-2b-t2v",
       "sha1": "061413e28183a4b3dd379890de337bcfdb0d791d",
-      "syncedAt": "2026-12-25T06:45:27.889Z"
+      "syncedAt": "2026-12-25T11:37:23.560Z"
     },
     "wan/wan2_2_14B_t2v.json": {
       "file": "wan/wan2_2_14B_t2v.json",
       "name": "wan2_2_14B_t2v",
       "sha1": "fe6d81e3da4f8f38faea1dcb014bc1c0adea5dab",
-      "syncedAt": "2026-12-25T06:45:27.889Z"
+      "syncedAt": "2026-12-25T11:37:23.564Z"
     },
     "wan/wan_animate2_v2v.json": {
       "file": "wan/wan_animate2_v2v.json",
       "name": "wan_animate2_v2v",
       "sha1": "39eef8238c2484b75a040619d44d420389933a32",
-      "syncedAt": "2026-12-25T06:45:27.891Z"
+      "syncedAt": "2026-12-25T11:37:23.571Z"
     },
     "wan/wan2_2_14B_i2v.json": {
       "file": "wan/wan2_2_14B_i2v.json",
       "name": "wan2_2_14B_i2v",
       "sha1": "c8f5b50a13926e7644abce2ef81cbaced842dba4",
-      "syncedAt": "2026-12-25T06:45:27.892Z"
+      "syncedAt": "2026-12-25T11:37:23.575Z"
     },
     "qwen/NoctQ_V4_workflow.json": {
       "file": "qwen/NoctQ_V4_workflow.json",
       "name": "NoctQ_V4_workflow",
       "sha1": "6de54281cbf43ed55e75c81e42f1f75d89c2f926",
-      "syncedAt": "2026-12-25T06:45:27.893Z"
+      "syncedAt": "2026-12-25T11:37:23.578Z"
     },
     "qwen/NoctQ_Anime_V1_workflow.json": {
       "file": "qwen/NoctQ_Anime_V1_workflow.json",
       "name": "NoctQ_Anime_V1_workflow",
       "sha1": "6596fed82d4cf52d636218e24f95fb69fe1b803e",
-      "syncedAt": "2026-12-25T06:45:27.893Z"
+      "syncedAt": "2026-12-25T11:37:23.581Z"
     },
     "qwen/qwen_image_2_1_image_edit.json": {
       "file": "qwen/qwen_image_2_1_image_edit.json",
       "name": "qwen_image_2_1_image_edit",
       "sha1": "e6fe570be94747fb67b2e24755219d8dced647bc",
-      "syncedAt": "2026-12-25T06:45:27.894Z"
+      "syncedAt": "2026-12-25T11:37:23.585Z"
     },
     "qwen/qwen_image_2_1_t2i.json": {
       "file": "qwen/qwen_image_2_1_t2i.json",
       "name": "qwen_image_2_1_t2i",
       "sha1": "c016b5b6c1d23a2003bdd81a999afb7156bc372e",
-      "syncedAt": "2026-12-25T06:45:27.894Z"
+      "syncedAt": "2026-12-25T11:37:23.588Z"
     },
     "pony/pony_t2i.json": {
       "file": "pony/pony_t2i.json",
       "name": "pony_t2i",
       "sha1": "de7f834a888b2847aab863214a7f0c3fc1373ca8",
-      "syncedAt": "2026-12-25T06:45:27.894Z"
+      "syncedAt": "2026-12-25T11:37:23.590Z"
     },
     "zimage/zimage_turbo_t2i.json": {
       "file": "zimage/zimage_turbo_t2i.json",
       "name": "zimage_turbo_t2i",
       "sha1": "e95c308d1d8ca18a829f19beebb6e9df5a31052b",
-      "syncedAt": "2026-12-25T06:45:27.895Z"
+      "syncedAt": "2026-12-25T11:37:23.593Z"
     }
   }
 }
