@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 qwen/NoctQ_Anime_V1_workflow.json",
   "source": "qwen/NoctQ_Anime_V1_workflow.json",
-  "syncedAt": "2026-11-20T06:59:51.566Z",
+  "syncedAt": "2026-12-25T06:45:27.893Z",
   "bindings": {
     "output": [
       "8",

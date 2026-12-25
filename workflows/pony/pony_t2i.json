@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 pony/pony_t2i.json",
   "source": "pony/pony_t2i.json",
-  "syncedAt": "2026-12-14T08:41:31.010Z",
+  "syncedAt": "2026-12-25T06:45:27.894Z",
   "bindings": {
     "output": [
       "7",
@@ -16,14 +16,6 @@
     "negative": [
       "3",
       "text"
-    ],
-    "width": [
-      "4",
-      "width"
-    ],
-    "height": [
-      "4",
-      "height"
     ],
     "steps": [
       "11",
@@ -47,10 +39,10 @@
     "2": {
       "class_type": "CLIPTextEncode",
       "inputs": {
-        "text": "long hair,\nnaked,nude,pink nipples,\nred high heels,lying on sofa,on side,window,curtains,floor,from above,, score_9,score_8_up,score_7_up, (masterpiece,high quality),16k,(realistic),mature female,30 years old,(chinese_face),",
+        "text": "score_9, score_8_up, score_7_up, \n20多岁的成年女性。正面坐姿，身体靠坐在深色皮质沙发靠背上，上半身基本直立、略微后仰，双肩平齐正对镜头，头部微低、面部正对镜头，目光直视，嘴唇微启。双臂自肩侧自然下垂，肘部贴近身体两侧；右手前臂向内收，手掌轻搭在下腹前方、手指并拢自然向下伸展；左臂垂于身侧，手部贴在左大腿外侧。髋部正对镜头，双腿向左右两侧大开呈V字形，屈膝抬起、双膝分开，两侧大腿分别斜向画面左右下角延伸，膝盖以下出画，腰腹线条舒展。镜头在人物正面、约胸口至腰部高度，平视略低角度，中景构图从头顶取到大腿中段，人物居中，头顶留少量空间，双腿占据画面下半部两侧。",
         "clip": [
-          "8",
-          0
+          "1",
+          1
         ]
       },
       "_meta": {
@@ -60,10 +52,10 @@
     "3": {
       "class_type": "CLIPTextEncode",
       "inputs": {
-        "text": "score_6,score_5_up,score_4_up,worst quality,low quality,bad anatomy,source_pony,source_cartoon,3d,loli,extra digits,extra fingers,earring,missing fingers,missing digits,tooth,extra limb,malformed hands,mutated hands and fingers,extra legs,bad feet,fused fingers,mutated hands,poorly drawn hands,malformed limbs,the missing toe,missing fingers,deformed toe,a deformed finger,mutation,ugly,disfigured,poorly drawn face,deformed,mutated,fat,train,short legs,(long_torso),(long_belly),thick thighs,Thigh muscle,earrings,",
+        "text": "score_6, score_5_up, score_4_up,worst quality,low quality,bad anatomy,source_pony,source_cartoon,3d,loli,extra digits,extra fingers,earring,missing fingers,missing digits,tooth,extra limb,malformed hands,mutated hands and fingers,extra legs,bad feet,fused fingers,mutated hands,poorly drawn hands,malformed limbs,the missing toe,missing fingers,deformed toe,a deformed finger,mutation,ugly,disfigured,poorly drawn face,deformed,mutated,fat,train,short legs,(long_torso),(long_belly),thick thighs,Thigh muscle,earrings",
         "clip": [
-          "8",
-          0
+          "1",
+          1
         ]
       },
       "_meta": {
@@ -73,8 +65,14 @@
     "4": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 512,
-        "height": 768,
+        "width": [
+          "16",
+          0
+        ],
+        "height": [
+          "16",
+          1
+        ],
         "batch_size": 1
       },
       "_meta": {
@@ -84,7 +82,7 @@
     "5": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 900049649266983,
+        "seed": 376830621389711,
         "steps": [
           "11",
           0
@@ -146,19 +144,6 @@
         "title": "SaveImage"
       }
     },
-    "8": {
-      "class_type": "CLIPSetLastLayer",
-      "inputs": {
-        "stop_at_clip_layer": -2,
-        "clip": [
-          "1",
-          1
-        ]
-      },
-      "_meta": {
-        "title": "CLIPSetLastLayer"
-      }
-    },
     "10": {
       "class_type": "PrimitiveFloat",
       "inputs": {
@@ -171,7 +156,7 @@
     "11": {
       "class_type": "PrimitiveInt",
       "inputs": {
-        "value": 28
+        "value": 20
       },
       "_meta": {
         "title": "instafy:steps"
@@ -194,7 +179,7 @@
     "13": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 669604344080634,
+        "seed": 258617147250805,
         "steps": 15,
         "cfg": [
           "10",
@@ -231,6 +216,17 @@
       },
       "_meta": {
         "title": "VAELoader"
+      }
+    },
+    "16": {
+      "class_type": "ResolutionSelector",
+      "inputs": {
+        "aspect_ratio": "9:16 (Portrait Widescreen)",
+        "megapixels": 0.7,
+        "multiple": 8
+      },
+      "_meta": {
+        "title": "ResolutionSelector"
       }
     }
   }

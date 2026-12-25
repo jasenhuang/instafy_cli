@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 flux/flux2_klein_i2i.json",
   "source": "flux/flux2_klein_i2i.json",
-  "syncedAt": "2026-11-23T04:32:01.430Z",
+  "syncedAt": "2026-12-25T06:45:27.879Z",
   "bindings": {
     "output": [
       "9",
@@ -11,6 +11,10 @@
     ],
     "prompt": [
       "167",
+      "text"
+    ],
+    "negative": [
+      "199",
       "text"
     ],
     "width": [
@@ -253,18 +257,6 @@
         "title": "instafy:prompt"
       }
     },
-    "168": {
-      "class_type": "ConditioningZeroOut",
-      "inputs": {
-        "conditioning": [
-          "167",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "ConditioningZeroOut"
-      }
-    },
     "182": {
       "class_type": "VAEEncode",
       "inputs": {
@@ -349,7 +341,7 @@
       "class_type": "ReferenceLatent",
       "inputs": {
         "conditioning": [
-          "168",
+          "199",
           0
         ],
         "latent": [
@@ -398,6 +390,19 @@
       },
       "_meta": {
         "title": "instafy:steps"
+      }
+    },
+    "199": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "",
+        "clip": [
+          "158",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "instafy:negative"
       }
     }
   }

@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 itx/ltx-2b-t2v.json",
   "source": "itx/ltx-2b-t2v.json",
-  "syncedAt": "2026-11-18T06:40:12.231Z",
+  "syncedAt": "2026-12-25T06:45:27.888Z",
   "bindings": {
     "output": [
       "14",
@@ -216,7 +216,7 @@
         ],
         "bit_depth": 8,
         "color_space": "sRGB",
-        "codec": "none",
+        "chroma_subsampling": "none",
         "images": [
           "12",
           0

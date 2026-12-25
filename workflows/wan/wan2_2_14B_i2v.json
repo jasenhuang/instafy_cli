@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 wan/wan2_2_14B_i2v.json",
   "source": "wan/wan2_2_14B_i2v.json",
-  "syncedAt": "2026-12-04T10:59:12.110Z",
+  "syncedAt": "2026-12-25T06:45:27.892Z",
   "bindings": {
     "output": [
       "108",

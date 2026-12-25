@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 flux/flux2_klein_t2i.json",
   "source": "flux/flux2_klein_t2i.json",
-  "syncedAt": "2026-12-14T08:41:30.963Z",
+  "syncedAt": "2026-12-25T06:45:27.878Z",
   "bindings": {
     "output": [
       "9",

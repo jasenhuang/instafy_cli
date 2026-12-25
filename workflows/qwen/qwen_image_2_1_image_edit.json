@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 qwen/qwen_image_2_1_image_edit.json",
   "source": "qwen/qwen_image_2_1_image_edit.json",
-  "syncedAt": "2026-12-14T08:41:31.004Z",
+  "syncedAt": "2026-12-25T06:45:27.893Z",
   "bindings": {
     "output": [
       "461",
@@ -40,10 +40,6 @@
     "image1": [
       "470",
       "image"
-    ],
-    "image2": [
-      "489",
-      "image"
     ]
   },
   "graph": {
@@ -67,7 +63,7 @@
     "470": {
       "class_type": "LoadImage",
       "inputs": {
-        "image": "yafei.jpeg"
+        "image": "02_正面全身 (1).png"
       },
       "_meta": {
         "title": "instafy:image1"
@@ -123,7 +119,7 @@
     "482": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 984038289524040,
+        "seed": 952598887396965,
         "steps": [
           "497",
           0
@@ -159,7 +155,7 @@
     "483": {
       "class_type": "ComfySwitchNode",
       "inputs": {
-        "switch": false,
+        "switch": true,
         "on_false": [
           "485",
           2
@@ -190,7 +186,7 @@
     "485": {
       "class_type": "TextEncodeQwenImage21",
       "inputs": {
-        "prompt": "对参考图<Picture 1>的人物做调整：衣服全脱掉，换成<Picture 2>一致，人物整体身形更修长纤细，比例拉长；腰部收细、腰线上提，上身曲线更饱满柔和, 胸部更丰满；双腿更修长。保持原图的四视图排版（正面全身、侧面全身、背面全身、面部特写）、纯白背景、面部五官与妆容、发型发饰、姿势和镜头视角完全一致，3D CG 写实渲染质感和光照统一，整体优雅协调，不夸张不失真。",
+        "prompt": "对参考图<Picture 1>的人物做调整：正面坐姿，身体靠坐在深色皮质沙发靠背上，上半身基本直立、略微后仰，双肩平齐正对镜头，头部微低、面部正对镜头，目光直视，嘴唇微启。双臂自肩侧自然下垂，肘部贴近身体两侧；右手前臂向内收，手掌轻搭在下腹前方、手指并拢自然向下伸展；左臂垂于身侧，手部贴在左大腿外侧。髋部正对镜头，双腿向左右两侧大开呈V字形，屈膝抬起、双膝分开，两侧大腿分别斜向画面左右下角延伸，膝盖以下出画，腰腹线条舒展。镜头在人物正面、约胸口至腰部高度，平视略低角度，中景构图从头顶取到大腿中段，人物居中，头顶留少量空间，双腿占据画面下半部两侧。",
         "negative_prompt": "",
         "resolution": 0,
         "clip": [
@@ -204,10 +200,6 @@
         "vae": [
           "479",
           0
-        ],
-        "images.image_2": [
-          "489",
-          0
         ]
       },
       "_meta": {
@@ -217,25 +209,16 @@
     "486": {
       "class_type": "UnetLoaderGGUF",
       "inputs": {
-        "unet_name": "qwen-image-2.1-turbo-Q8_0.gguf"
+        "unet_name": "qwen-image-2.1-UC-Q8_0.gguf"
       },
       "_meta": {
         "title": "UnetLoaderGGUF"
       }
     },
-    "489": {
-      "class_type": "LoadImage",
-      "inputs": {
-        "image": "pink_hair_mech_arms_ref.png"
-      },
-      "_meta": {
-        "title": "instafy:image2"
-      }
-    },
     "497": {
       "class_type": "PrimitiveInt",
       "inputs": {
-        "value": 8
+        "value": 20
       },
       "_meta": {
         "title": "instafy:steps"

@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 pi-H3/pi_h3_i2v.json",
   "source": "pi-H3/pi_h3_i2v.json",
-  "syncedAt": "2026-12-14T08:41:30.988Z",
+  "syncedAt": "2026-12-25T06:45:27.886Z",
   "bindings": {
     "steps": [
       "58",
@@ -180,7 +180,7 @@
       "class_type": "DWD Decode",
       "inputs": {
         "samples": [
-          "63",
+          "61",
           0
         ]
       },
@@ -422,40 +422,6 @@
       },
       "_meta": {
         "title": "LTXVSeparateAVLatent"
-      }
-    },
-    "62": {
-      "class_type": "SteppeLoadUpscaler",
-      "inputs": {
-        "model_name": "steppe_h3_video_259M_4step.safetensors",
-        "dtype": "auto",
-        "compile": false,
-        "h3_tiling": "auto"
-      },
-      "_meta": {
-        "title": "SteppeLoadUpscaler"
-      }
-    },
-    "63": {
-      "class_type": "SteppeUpscaleLatent",
-      "inputs": {
-        "upscaler": [
-          "62",
-          0
-        ],
-        "spatial": false,
-        "temporal": -1,
-        "hff": 1,
-        "guidance": 0,
-        "steps": 0,
-        "seed": "fixed",
-        "latent": [
-          "61",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "SteppeUpscaleLatent"
       }
     }
   }

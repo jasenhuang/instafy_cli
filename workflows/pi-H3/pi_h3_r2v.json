@@ -3,19 +3,15 @@
   "kind": "video",
   "description": "同步自 pi-H3/pi_h3_r2v.json",
   "source": "pi-H3/pi_h3_r2v.json",
-  "syncedAt": "2026-12-14T08:41:30.992Z",
+  "syncedAt": "2026-12-25T06:45:27.888Z",
   "bindings": {
+    "output": [
+      "197",
+      "filename_prefix"
+    ],
     "prompt": [
       "138",
       "value"
-    ],
-    "width": [
-      "179",
-      "width"
-    ],
-    "height": [
-      "179",
-      "height"
     ],
     "seed": [
       "129",
@@ -65,8 +61,8 @@
       "class_type": "VAEDecodeAudio",
       "inputs": {
         "samples": [
-          "191",
-          1
+          "125",
+          0
         ],
         "vae": [
           "120",
@@ -154,7 +150,7 @@
     "129": {
       "class_type": "RandomNoise",
       "inputs": {
-        "noise_seed": 355398339638481
+        "noise_seed": 305494734548660
       },
       "_meta": {
         "title": "instafy:seed"
@@ -163,7 +159,7 @@
     "132": {
       "class_type": "PrimitiveFloat",
       "inputs": {
-        "value": 10
+        "value": 15
       },
       "_meta": {
         "title": "instafy:seconds"
@@ -221,7 +217,7 @@
     "137": {
       "class_type": "LoadImage",
       "inputs": {
-        "image": "image_18.jpg"
+        "image": "image_07.jpg"
       },
       "_meta": {
         "title": "instafy:image1"
@@ -230,7 +226,7 @@
     "138": {
       "class_type": "PrimitiveStringMultiline",
       "inputs": {
-        "value": "<Picture 1> doing energetic street dance with rhythmic steps and dynamic arm gestures, background stationary, refer <Video 1>"
+        "value": "以<Picture 1>作为人物形象，根据参考视频<Video 1>，重复相同的舞蹈动作与节奏。确保人物的面部、发型及服装保持一致。"
       },
       "_meta": {
         "title": "instafy:prompt"
@@ -249,11 +245,7 @@
       "class_type": "LoraLoaderModelOnly",
       "inputs": {
         "lora_name": "MysticXXX_MMH3-V5-ref2va.safetensors",
-        "strength_model": 0.75,
-        "model": [
-          "127",
-          0
-        ]
+        "strength_model": 0.6
       },
       "_meta": {
         "title": "LoraLoaderModelOnly"
@@ -262,7 +254,7 @@
     "156": {
       "class_type": "LoadVideo",
       "inputs": {
-        "file": "street_dance_drive.mp4"
+        "file": "video2_h3.mp4"
       },
       "_meta": {
         "title": "instafy:video1"
@@ -305,8 +297,14 @@
     "179": {
       "class_type": "InstafySize",
       "inputs": {
-        "width": 736,
-        "height": 1280
+        "width": [
+          "198",
+          0
+        ],
+        "height": [
+          "198",
+          1
+        ]
       },
       "_meta": {
         "title": "instafy:size"
@@ -315,10 +313,10 @@
     "180": {
       "class_type": "Load LakonLab Adapter",
       "inputs": {
-        "adapter_name": "pi_h3_2step_dwd_adapter_int8_convrot.safetensors",
+        "adapter_name": "pi_h3_2step_adapter.safetensors",
         "adapter_strength": 1,
         "model": [
-          "151",
+          "127",
           0
         ]
       },
@@ -385,56 +383,19 @@
         "title": "ComfyMathExpression"
       }
     },
-    "186": {
-      "class_type": "DWD Decode",
+    "195": {
+      "class_type": "CreateVideo",
       "inputs": {
-        "samples": [
-          "193",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "DWD Decode"
-      }
-    },
-    "187": {
-      "class_type": "VHS_VideoCombine",
-      "inputs": {
-        "frame_rate": [
+        "fps": [
           "183",
           0
         ],
-        "loop_count": 0,
-        "filename_prefix": "video/pi-h3",
-        "format": "video/h265-mp4",
-        "pix_fmt": "yuv420p",
-        "crf": 22,
-        "save_metadata": false,
-        "pingpong": false,
-        "save_output": true,
-        "videopreview": {
-          "hidden": false,
-          "paused": false,
-          "params": {
-            "filename": "pi-h3_00021-audio.mp4",
-            "subfolder": "video",
-            "type": "output",
-            "format": "video/h265-mp4",
-            "frame_rate": 24,
-            "workflow": "pi-h3_00021.png",
-            "fullpath": "/root/ComfyUI/output/video/pi-h3_00021-audio.mp4",
-            "metadata": {
-              "kind": "video",
-              "width": 736,
-              "height": 1280,
-              "duration": 10.125,
-              "fps": 24,
-              "frame_count": 243
-            }
-          }
-        },
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
         "images": [
-          "188",
+          "196",
           0
         ],
         "audio": [
@@ -443,70 +404,50 @@
         ]
       },
       "_meta": {
-        "title": "H.265 MP4 · 720×1280 · 24fps · 10s"
+        "title": "CreateVideo"
       }
     },
-    "188": {
-      "class_type": "ImageFromBatch",
+    "196": {
+      "class_type": "VAEDecode",
       "inputs": {
-        "batch_index": 0,
-        "length": [
-          "184",
-          1
-        ],
-        "image": [
-          "186",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "ImageFromBatch"
-      }
-    },
-    "191": {
-      "class_type": "LTXVSeparateAVLatent",
-      "inputs": {
-        "av_latent": [
+        "samples": [
           "125",
           0
-        ]
-      },
-      "_meta": {
-        "title": "LTXVSeparateAVLatent"
-      }
-    },
-    "192": {
-      "class_type": "SteppeLoadUpscaler",
-      "inputs": {
-        "model_name": "steppe_h3_video_259M_4step.safetensors",
-        "dtype": "auto",
-        "compile": false,
-        "h3_tiling": "tiled"
-      },
-      "_meta": {
-        "title": "SteppeLoadUpscaler"
-      }
-    },
-    "193": {
-      "class_type": "SteppeUpscaleLatent",
-      "inputs": {
-        "upscaler": [
-          "192",
-          0
         ],
-        "spatial": false,
-        "temporal": -1,
-        "hff": 1,
-        "guidance": 0,
-        "steps": 0,
-        "seed": "fixed",
-        "latent": [
-          "191",
+        "vae": [
+          "119",
           0
         ]
       },
       "_meta": {
-        "title": "SteppeUpscaleLatent"
+        "title": "VAEDecode"
+      }
+    },
+    "197": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/MiniMax_H3",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "195",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "198": {
+      "class_type": "ResolutionSelector",
+      "inputs": {
+        "aspect_ratio": "9:16 (Portrait Widescreen)",
+        "megapixels": 0.7,
+        "multiple": 8
+      },
+      "_meta": {
+        "title": "ResolutionSelector"
       }
     }
   }

@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 qwen/NoctQ_V4_workflow.json",
   "source": "qwen/NoctQ_V4_workflow.json",
-  "syncedAt": "2026-11-20T06:59:51.565Z",
+  "syncedAt": "2026-12-25T06:45:27.892Z",
   "bindings": {
     "output": [
       "8",
@@ -123,18 +123,6 @@
           "11",
           0
         ],
-        "images.image_8": [
-          "18",
-          0
-        ],
-        "images.image_9": [
-          "19",
-          0
-        ],
-        "images.image_10": [
-          "20",
-          0
-        ],
         "images.image_2": [
           "12",
           0
@@ -158,6 +146,18 @@
         "images.image_7": [
           "17",
           0
+        ],
+        "images.image_8": [
+          "18",
+          0
+        ],
+        "images.image_9": [
+          "19",
+          0
+        ],
+        "images.image_10": [
+          "20",
+          0
         ]
       },
       "_meta": {
@@ -167,8 +167,8 @@
     "5": {
       "class_type": "EmptyLatentImage",
       "inputs": {
-        "width": 1024,
-        "height": 1536,
+        "width": 736,
+        "height": 1280,
         "batch_size": 1
       },
       "_meta": {

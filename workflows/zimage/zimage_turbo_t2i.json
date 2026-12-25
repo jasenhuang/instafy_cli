@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 zimage/zimage_turbo_t2i.json",
   "source": "zimage/zimage_turbo_t2i.json",
-  "syncedAt": "2026-12-14T08:41:31.013Z",
+  "syncedAt": "2026-12-25T06:45:27.895Z",
   "bindings": {
     "output": [
       "95",
@@ -59,7 +59,7 @@
     "96": {
       "class_type": "CLIPTextEncode",
       "inputs": {
-        "text": "long hair,\nnaked,nude,pink nipples,\nred high heels,lying on sofa,on side,window,curtains,floor,from above,, score_9,score_8_up,score_7_up, (masterpiece,high quality),16k,(realistic),mature female,30 years old,(chinese_face),",
+        "text": "long hair,squinting,parted lips,uncensored,\nmultiple white transparent curtains,sunlight,window,\nnaked,nude,nipples,huge breasts,\nnavel piercing,\nnecklace,white lace garter_belt_thighhighs_pubic hair_no_panties,transparent cloak,off shoulder,\nSupermodel,perfect body,\n(excessive pubic hair:1.1),from side，\nscore_9,score_8_up,score_7_up, (masterpiece,high quality),16k,(realistic),mature female,30 years old,(chinese_face),",
         "clip": [
           "99",
           0
@@ -170,7 +170,7 @@
     "131": {
       "class_type": "KSampler",
       "inputs": {
-        "seed": 45335461089777,
+        "seed": 957843580047343,
         "steps": [
           "472",
           0
@@ -207,7 +207,7 @@
       "class_type": "LoraLoaderModelOnly",
       "inputs": {
         "lora_name": "zimage-girl.safetensors",
-        "strength_model": 0.6,
+        "strength_model": 0.7,
         "model": [
           "106",
           0

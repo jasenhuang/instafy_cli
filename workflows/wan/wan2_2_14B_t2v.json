@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 wan/wan2_2_14B_t2v.json",
   "source": "wan/wan2_2_14B_t2v.json",
-  "syncedAt": "2026-11-18T06:40:12.232Z",
+  "syncedAt": "2026-12-25T06:45:27.889Z",
   "bindings": {
     "output": [
       "80",
@@ -213,7 +213,7 @@
         ],
         "bit_depth": "auto",
         "color_space": "sRGB",
-        "codec": "none",
+        "chroma_subsampling": "none",
         "images": [
           "172",
           0
