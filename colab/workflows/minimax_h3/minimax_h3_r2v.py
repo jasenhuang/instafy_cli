@@ -1,6 +1,68 @@
 """Script implementation of minimax_h3/minimax_h3_r2v.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'minimax_h3/minimax_h3_r2v.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": false,
+  "params": {
+    "fps": {
+      "max": 24,
+      "min": 24,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    },
+    "seconds": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 1,
+      "min": 0
+    },
+    "videos": {
+      "max": 1,
+      "min": 1
+    }
+  },
+  "models": [
+    "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+    "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors",
+    "loras/MysticXXX_MMH3-V5-ref2va.safetensors",
+    "loras/pika_h3_flex_ref2va_comfy_bf16.safetensors",
+    "text_encoders/qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors",
+    "vae/minimax_h3_audio_vae_fp32.safetensors",
+    "vae/minimax_h3_video_vae_fp16.safetensors"
+  ],
+  "plugins": [
+    "ComfyUI-MAINodes",
+    "Comfyui_Minimax_h3_latent_Upscaler"
+  ]
+}
+""")
 
 
 def run(ctx, params, refs):

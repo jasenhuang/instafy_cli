@@ -383,9 +383,8 @@ export async function packTaskFile(
   }
 
   const scripts = loadScriptCatalog(colabDir);
-  const scriptSpec = scripts.workflows[workflowSpec];
   const requestedMode = options.mode ?? (raw.execution as "graph" | "script" | undefined);
-  const wantsScript = requestedMode === "script" || Boolean(scriptSpec?.script_only);
+  const wantsScript = requestedMode === "script";
 
   const loadSources = (): SourcesConfig =>
     JSON.parse(fs.readFileSync(path.join(colabDir, "sources.json"), "utf8")) as SourcesConfig;

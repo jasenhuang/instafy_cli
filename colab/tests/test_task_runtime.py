@@ -33,15 +33,27 @@ PNG = (
 )
 
 
+def load_script_spec(workflow_name):
+    script_rel = str(Path(workflow_name).with_suffix('.py'))
+    script_path = BASE / 'workflows' / script_rel
+    mod_spec = importlib.util.spec_from_file_location('wf_spec', script_path)
+    mod = importlib.util.module_from_spec(mod_spec)
+    mod_spec.loader.exec_module(mod)
+    return {
+        **mod.SPEC,
+        'script': script_rel,
+        'script_sha256': hashlib.sha256(script_path.read_bytes()).hexdigest(),
+    }
+
+
 class TaskFixture(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.cfg = json.loads((BASE / 'sources.json').read_text())
-        self.scripts = json.loads((BASE / 'script_catalog.json').read_text())
         self.workflow = 'pony/pony_t2i.json'
-        self.spec = self.scripts['workflows'][self.workflow]
+        self.spec = load_script_spec(self.workflow)
         self.cache = self.base / 'cache'
         for index, name in enumerate(self.spec['models']):
             data = ('model-' + str(index)).encode()
@@ -84,7 +96,7 @@ class TaskFixture(unittest.TestCase):
 
     def pack_script(self, task_id='script-1', **changes):
         workflow = changes.get('workflow', self.workflow)
-        spec = self.scripts['workflows'][workflow]
+        spec = load_script_spec(workflow)
         raw_refs = changes.get('references', {})
         norm_refs = {'images': [], 'videos': []}
         media = {}

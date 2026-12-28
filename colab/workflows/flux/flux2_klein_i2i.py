@@ -1,6 +1,59 @@
 """Script implementation of flux/flux2_klein_i2i.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'flux/flux2_klein_i2i.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "cfg": {
+      "max": 100,
+      "min": 0,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 2,
+      "min": 2
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "diffusion_models/flux-2-klein-9b-fp8.safetensors",
+    "loras/MysticXXX-v7.safetensors",
+    "loras/hina_flux2Klein9b_asianMix_v1.4.safetensors",
+    "text_encoders/qwen_3_8b_fp8mixed.safetensors",
+    "vae/full_encoder_small_decoder.safetensors"
+  ],
+  "plugins": []
+}
+""")
 
 
 def run(ctx, params, refs):

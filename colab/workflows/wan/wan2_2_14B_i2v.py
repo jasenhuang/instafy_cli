@@ -1,6 +1,50 @@
 """Script implementation of wan/wan2_2_14B_i2v.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'wan/wan2_2_14B_i2v.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "fps": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "seconds": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 1,
+      "min": 1
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "diffusion_models/wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors",
+    "diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors",
+    "loras/wan2.2_lightning_i2v_a14b_4steps_lora_high_fp16.safetensors",
+    "loras/wan2.2_lightning_i2v_a14b_4steps_lora_low_fp16.safetensors",
+    "loras/wan2.2_t2v_doggy_style_high_14b.safetensors",
+    "loras/wan2.2_t2v_doggy_style_low_14b.safetensors",
+    "text_encoders/nsfw_wan_umt5-xxl_fp8_scaled.safetensors",
+    "vae/wan_2.1_vae.safetensors"
+  ],
+  "plugins": [
+    "ComfyUI-PlagueKind-Nodes"
+  ]
+}
+""")
 
 
 def run(ctx, params, refs):

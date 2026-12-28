@@ -10,6 +10,85 @@ import shutil
 import subprocess
 
 NAME = 'minimax_h3/minimax_h3_singularity_aio.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": false,
+  "params": {
+    "cfg": {
+      "max": 30,
+      "min": 0,
+      "type": "number"
+    },
+    "fps": {
+      "max": 120,
+      "min": 1,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    },
+    "megapixels": {
+      "max": 16,
+      "min": 0.1,
+      "type": "number"
+    },
+    "seconds": {
+      "min": 0.1,
+      "type": "number"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "sol_tau": {
+      "max": 4,
+      "min": 0,
+      "type": "number"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 9,
+      "min": 0
+    },
+    "videos": {
+      "max": 3,
+      "min": 1
+    }
+  },
+  "models": [
+    "diffusion_models/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+    "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+    "frame_interpolation/rife_v4.26.safetensors",
+    "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors",
+    "loras/Motion_Repair_V2.safetensors",
+    "loras/MysticXXX_MMH3-V5-ref2va.safetensors",
+    "loras/h3_character_swap_v1.5.safetensors",
+    "loras/minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+    "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "vae/minimax_h3_audio_vae_fp32.safetensors",
+    "vae/minimax_h3_video_vae_fp16.safetensors"
+  ],
+  "plugins": [
+    "ComfyUI_MiniMaxH3_Director"
+  ]
+}
+""")
 TASK_TYPE = 'rv2v — 参考素材改视频(Reference Video Edit)'
 DEFAULT_WIDTH = 640
 DEFAULT_HEIGHT = 1152

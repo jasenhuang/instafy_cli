@@ -1,6 +1,60 @@
 """Script implementation of qwen/qwen_image_2_1_image_edit.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'qwen/qwen_image_2_1_image_edit.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "cfg": {
+      "max": 100,
+      "min": 0,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 1,
+      "min": 1
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+    "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+    "unet/qwen-image-2.1-UC-Q8_0.gguf",
+    "vae/qwen_image_2.1_vae_bf16.safetensors"
+  ],
+  "plugins": [
+    "ComfyUI-GGUF"
+  ]
+}
+""")
 
 
 def run(ctx, params, refs):

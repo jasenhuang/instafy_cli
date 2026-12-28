@@ -1,6 +1,56 @@
 """Script implementation of wan/wan_animate2_v2v.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'wan/wan_animate2_v2v.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "cfg": {
+      "max": 100,
+      "min": 0,
+      "type": "number"
+    },
+    "fps": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "seconds": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 1,
+      "min": 1
+    },
+    "videos": {
+      "max": 1,
+      "min": 1
+    }
+  },
+  "models": [
+    "clip_vision/clip_vision_h.safetensors",
+    "diffusion_models/wan_animate_2_distill_int8_convrot.safetensors",
+    "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
+    "vae/wan_2.1_vae.safetensors"
+  ],
+  "plugins": [
+    "ComfyUI-PlagueKind-Nodes"
+  ]
+}
+""")
 
 
 def run(ctx, params, refs):

@@ -1,6 +1,60 @@
 """Script implementation of flux/flux1_dev_t2i.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'flux/flux1_dev_t2i.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": false,
+  "params": {
+    "cfg": {
+      "max": 100,
+      "min": 0,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 0,
+      "min": 0
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "diffusion_models/flux1-dev-fp8.safetensors",
+    "loras/MysticXXX-v7.safetensors",
+    "loras/flux_asian_mix_v195.safetensors",
+    "text_encoders/clip_l.safetensors",
+    "text_encoders/t5xxl_fp8_e4m3fn.safetensors",
+    "vae/ae.safetensors"
+  ],
+  "plugins": []
+}
+""")
 
 
 def run(ctx, params, refs):

@@ -46,7 +46,6 @@ export interface ScriptParamSpec {
 export interface ScriptWorkflow {
   script: string;
   script_sha256: string;
-  script_only?: boolean;
   negative_prompt?: boolean;
   params: Record<string, ScriptParamSpec>;
   references: {
@@ -108,14 +107,66 @@ export interface LoadPackageOptions {
   allowRunner?: boolean;
 }
 
-export function loadScriptCatalog(colabDir: string): ScriptCatalog {
-  const catalogPath = path.join(colabDir, "script_catalog.json");
-  if (!fs.existsSync(catalogPath)) return { schema_version: 1, workflows: {} };
-  const value = JSON.parse(fs.readFileSync(catalogPath, "utf8")) as ScriptCatalog;
-  if (!isPlainObject(value) || value.schema_version !== 1 || !isPlainObject(value.workflows)) {
-    throw new Error("Invalid colab/script_catalog.json");
+/**
+ * Parse embedded `NAME` and `SPEC = json.loads(r"""...""")` from a Colab workflow `.py` file.
+ */
+export function parseWorkflowScript(filePath: string, relScript: string): { name: string; spec: ScriptWorkflow } {
+  const source = fs.readFileSync(filePath, "utf8");
+  const nameMatch = /^NAME\s*=\s*(['"])([^'"]+)\1/m.exec(source);
+  const name = nameMatch ? nameMatch[2] : relScript.replace(/\.py$/i, ".json");
+  const specMatch = /^SPEC\s*=\s*json\.loads\(\s*r?"""([\s\S]*?)"""\s*\)/m.exec(source);
+  if (!specMatch) {
+    throw new Error(`Workflow script missing SPEC block: ${relScript}`);
   }
-  return value;
+  const raw = JSON.parse(specMatch[1]) as Record<string, unknown>;
+  if (
+    !isPlainObject(raw) ||
+    !isPlainObject(raw.params) ||
+    !isPlainObject(raw.references) ||
+    !Array.isArray(raw.models) ||
+    !Array.isArray(raw.plugins)
+  ) {
+    throw new Error(`Invalid SPEC in workflow script: ${relScript}`);
+  }
+  return {
+    name,
+    spec: {
+      script: relScript,
+      script_sha256: digestFile(filePath),
+      negative_prompt: Boolean(raw.negative_prompt),
+      params: raw.params as Record<string, ScriptParamSpec>,
+      references: raw.references as ScriptWorkflow["references"],
+      models: raw.models as string[],
+      plugins: raw.plugins as string[],
+    },
+  };
+}
+
+/** Auto-discover all Colab workflow `.py` scripts under `<colabDir>/workflows/`. */
+export function loadScriptCatalog(colabDir: string): ScriptCatalog {
+  const workflowsRoot = path.join(colabDir, "workflows");
+  const workflows: Record<string, ScriptWorkflow> = {};
+  if (!fs.existsSync(workflowsRoot)) return { schema_version: 1, workflows };
+
+  const visit = (dir: string) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (entry.isDirectory()) {
+        if (entry.name !== "__pycache__" && !entry.name.startsWith(".")) {
+          visit(path.join(dir, entry.name));
+        }
+      } else if (entry.name.endsWith(".py") && !entry.name.startsWith("_")) {
+        const full = path.join(dir, entry.name);
+        const rel = path.relative(workflowsRoot, full).split(path.sep).join("/");
+        const { name, spec } = parseWorkflowScript(full, rel);
+        if (name in workflows) {
+          throw new Error(`Duplicate workflow NAME "${name}" in ${rel}`);
+        }
+        workflows[name] = spec;
+      }
+    }
+  };
+  visit(workflowsRoot);
+  return { schema_version: 1, workflows };
 }
 
 export function pathIn(base: string, name: string): string {
@@ -358,7 +409,7 @@ export function packTask(
     throw new Error("Task and references must be JSON objects");
   }
   if ("script" in rawTask || "script_sha256" in rawTask) {
-    throw new Error("Task must not specify script fields; the packer fills them from script_catalog.json");
+    throw new Error("Task must not specify script fields; the packer fills them from the workflow script");
   }
   if (rawTask.execution !== undefined && rawTask.execution !== "script") {
     throw new Error("Colab only supports script execution mode");

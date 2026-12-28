@@ -1,6 +1,56 @@
 """Script implementation of pony/pony_t2i.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'pony/pony_t2i.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "cfg": {
+      "max": 100,
+      "min": 0,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 0,
+      "min": 0
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "checkpoints/YouR_Asian_GF_V4.safetensors",
+    "vae/sdxl_vae.safetensors"
+  ],
+  "plugins": []
+}
+""")
 
 
 def run(ctx, params, refs):

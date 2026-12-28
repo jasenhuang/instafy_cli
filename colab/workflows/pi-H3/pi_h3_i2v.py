@@ -1,6 +1,59 @@
 """Script implementation of pi-H3/pi_h3_i2v.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'pi-H3/pi_h3_i2v.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": false,
+  "params": {
+    "frames": {
+      "max": 362,
+      "min": 124,
+      "multiple_of": 17,
+      "remainder": 5,
+      "type": "integer"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 1,
+      "min": 1
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+    "loras/pi_h3_2step_dwd_adapter_int8_convrot.safetensors",
+    "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+    "vae/minimax_h3_audio_vae_fp32.safetensors",
+    "vae/minimax_h3_video_vae_fp16.safetensors"
+  ],
+  "plugins": [
+    "ComfyUI-VideoHelperSuite",
+    "ComfyUI-piFlow"
+  ]
+}
+""")
 
 
 def run(ctx, params, refs):

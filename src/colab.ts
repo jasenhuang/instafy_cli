@@ -8,11 +8,11 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { importColabWorkflow } from "./colab-import.js";
 import {
   digestFile,
   loadScriptCatalog,
   packTask,
-  pathIn,
   verifyLocal,
   type ScriptCatalog,
   type SourcesConfig,
@@ -82,40 +82,6 @@ export function describeColabWorkflow(workflow: string, colabDir = DEFAULT_COLAB
     models: spec.models.length,
     plugins: spec.plugins,
   };
-}
-
-/** Verify all script files registered in script_catalog.json and refresh their SHA-256 hashes. */
-export function syncColabScripts(colabDir = DEFAULT_COLAB_DIR): { workflows: number; updated: string[] } {
-  const [cfg, scripts] = loadColabCatalog(colabDir);
-  const workflowsRoot = path.join(colabDir, WORKFLOWS_DIR_NAME);
-  const updated: string[] = [];
-
-  for (const [name, spec] of Object.entries(scripts.workflows)) {
-    const scriptPath = pathIn(workflowsRoot, spec.script);
-    if (!fs.existsSync(scriptPath) || !fs.statSync(scriptPath).isFile()) {
-      throw new Error(`Missing workflow script for ${name}: ${spec.script}`);
-    }
-    for (const model of spec.models) {
-      if (!(model in cfg.models)) {
-        throw new Error(`Workflow ${name} references unknown model in sources.json: ${model}`);
-      }
-    }
-    for (const plugin of spec.plugins) {
-      if (!(plugin in cfg.plugins)) {
-        throw new Error(`Workflow ${name} references unknown plugin in sources.json: ${plugin}`);
-      }
-    }
-    const sha = digestFile(scriptPath);
-    if (spec.script_sha256 !== sha) {
-      spec.script_sha256 = sha;
-      updated.push(name);
-    }
-  }
-
-  if (updated.length > 0) {
-    fs.writeFileSync(path.join(colabDir, "script_catalog.json"), JSON.stringify(scripts, null, 2) + "\n");
-  }
-  return { workflows: Object.keys(scripts.workflows).length, updated };
 }
 
 export function defaultColabRunner(args: string[], code?: string, check = true): ColabCommandResult {
@@ -404,9 +370,13 @@ export const COLAB_HELP = `instafy colab — 打包 script 任务并在 Colab �
 用法:
   instafy colab workflows                    列出所有可用 Colab script 工作流
   instafy colab describe <工作流>            查看工作流支持的参数和参考素材数量
+  instafy colab import <工作流> [选项]       将本地 workflows/ 中已同步的工作流转为 .py 脚本
   instafy colab pack <task.json> [-o <zip>]  本地冻结并打包 script 任务 ZIP
   instafy colab run <zip...> [选项]          CPU 校验 Drive 缓存后申请 GPU 批量执行
-  instafy colab sync                         校验 colab/workflows/*.py 并刷新 script_catalog.json 哈希
+
+import 选项:
+  --force                      覆盖已存在的同名脚本
+  --dry-run                    只预览转换结果与依赖检测，不写文件
 
 run 选项:
   --gpu <T4|L4|G4|A100|H100>   GPU 型号（默认 T4）
@@ -419,7 +389,8 @@ run 选项:
 示例:
   instafy colab workflows
   instafy colab describe pony/pony_t2i.json
-  instafy colab sync
+  instafy colab import qwen/qwen_image_2_1_t2i
+  instafy colab import qwen/qwen_image_2_1_t2i --dry-run
   instafy colab pack my-task.json -o /tmp/task.zip
   instafy colab run /tmp/task.zip --gpu T4 --dry-run
   instafy colab run /tmp/task.zip --gpu T4
@@ -513,18 +484,57 @@ export async function runColabCli(argv: string[], colabDir = DEFAULT_COLAB_DIR):
     return;
   }
 
-  if (sub === "sync") {
-    if (rest.length > 0) {
-      throw new ColabUsageError(`未知选项: ${rest[0]}`);
+  if (sub === "import") {
+    let source: string | undefined;
+    let force = false;
+    let dryRun = false;
+    for (let i = 0; i < rest.length; i++) {
+      const token = rest[i];
+      if (token === "--force") {
+        force = true;
+      } else if (token === "--dry-run") {
+        dryRun = true;
+      } else if (token.startsWith("-")) {
+        throw new ColabUsageError(`未知选项: ${token}`);
+      } else if (!source) {
+        source = token;
+      } else {
+        throw new ColabUsageError(`多余的参数: ${token}`);
+      }
     }
-    const result = syncColabScripts(colabDir);
+    if (!source) {
+      throw new ColabUsageError("用法: instafy colab import <工作流> [--force] [--dry-run]");
+    }
+    const res = importColabWorkflow(source, { colabDir, force, dryRun });
     process.stdout.write(
-      `Colab sync: ${result.workflows} script workflows verified` +
-        (result.updated.length > 0 ? ` (${result.updated.length} hashes updated: ${result.updated.join(", ")})` : "") +
-        "\n",
+      JSON.stringify(
+        {
+          workflow: res.workflow,
+          script: res.scriptPath,
+          written: !dryRun,
+          params: res.params,
+          references: res.references,
+          models: res.models,
+          missing_models_in_sources: res.missingModels,
+          plugins: res.plugins,
+          warnings: res.warnings,
+        },
+        null,
+        2,
+      ) + "\n",
     );
+    if (res.missingModels.length > 0) {
+      process.stderr.write(
+        `提示：以下模型尚未在 colab/sources.json 中登记，请补齐 bytes/sha256/sources 后再打包运行：\n` +
+          res.missingModels.map((m) => `  - ${m}`).join("\n") +
+          "\n",
+      );
+    }
+    for (const w of res.warnings) {
+      process.stderr.write(`警告：${w}\n`);
+    }
     return;
   }
 
-  throw new ColabUsageError(`未知 colab 子命令 "${sub}"，可用: workflows / describe / pack / run / sync`);
+  throw new ColabUsageError(`未知 colab 子命令 "${sub}"，可用: workflows / describe / import / pack / run`);
 }

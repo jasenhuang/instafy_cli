@@ -169,33 +169,29 @@ class ArtifactTests(unittest.TestCase):
                 self.assertRegex(source['url'], r'/resolve/[0-9a-f]{40}/')
         self.assertRegex(self.cfg['plugins']['ComfyUI-GGUF']['ref'], r'^[0-9a-f]{40}$')
 
-    def test_all_script_workflows_are_valid_and_no_graph_jsons_remain(self):
-        script_catalog = json.loads((BASE / 'script_catalog.json').read_text())
+    def test_all_script_workflows_are_self_describing_and_valid(self):
+        self.assertFalse((BASE / 'script_catalog.json').exists())
+        self.assertFalse((BASE / 'task_catalog.json').exists())
         self.assertEqual(len(list((BASE / 'workflows').rglob('*.json'))), 0)
-        py_files = sorted(str(p.relative_to(BASE / 'workflows')) for p in (BASE / 'workflows').rglob('*.py'))
-        registered_files = sorted(spec['script'] for spec in script_catalog['workflows'].values())
-        self.assertEqual(py_files, registered_files)
-        for workflow, spec in script_catalog['workflows'].items():
-            script = BASE / 'workflows' / spec['script']
+        py_files = sorted((BASE / 'workflows').rglob('*.py'))
+        self.assertEqual(len(py_files), 19)
+        for script in py_files:
+            rel = str(script.relative_to(BASE / 'workflows'))
             source = script.read_text()
-            tree = ast.parse(source)
-            values = {
-                node.targets[0].id: ast.literal_eval(node.value)
-                for node in tree.body
-                if isinstance(node, ast.Assign)
-                and len(node.targets) == 1
-                and isinstance(node.targets[0], ast.Name)
-            }
-            self.assertEqual(values.get('NAME'), workflow)
+            ast.parse(source)
+            mod_spec = importlib.util.spec_from_file_location('wf_check', script)
+            mod = importlib.util.module_from_spec(mod_spec)
+            mod_spec.loader.exec_module(mod)
+            self.assertEqual(mod.NAME, str(Path(rel).with_suffix('.json')))
+            self.assertIsInstance(mod.SPEC, dict)
+            for key in ('params', 'references', 'models', 'plugins'):
+                self.assertIn(key, mod.SPEC, rel)
+            for model in mod.SPEC['models']:
+                self.assertIn(model, self.cfg['models'], f'{rel}: unknown model {model}')
+            for plugin in mod.SPEC['plugins']:
+                self.assertIn(plugin, self.cfg['plugins'], f'{rel}: unknown plugin {plugin}')
             self.assertIn('ctx.call_node', source)
             self.assertNotIn('run_plan', source)
-
-    def test_script_catalog_hashes_match_script_files(self):
-        catalog = json.loads((BASE / 'script_catalog.json').read_text())
-        for workflow, spec in catalog['workflows'].items():
-            script = BASE / 'workflows' / spec['script']
-            self.assertTrue(script.is_file(), workflow)
-            self.assertEqual(hashlib.sha256(script.read_bytes()).hexdigest(), spec['script_sha256'], workflow)
 
 
 if __name__ == '__main__':

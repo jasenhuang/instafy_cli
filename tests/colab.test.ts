@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import zlib from "node:zlib";
+import { importColabWorkflow } from "../dist/colab-import.js";
 import {
   DEFAULT_COLAB_DIR,
   DRIVE,
@@ -12,7 +13,6 @@ import {
   describeColabWorkflow,
   executePackages,
   loadColabCatalog,
-  syncColabScripts,
   type ColabRunner,
 } from "../dist/colab.js";
 import {
@@ -401,19 +401,98 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     }
   });
 
-  it("syncColabScripts verifies all scripts and refreshes updated hashes", () => {
+  it("auto-discovers workflow scripts and computes live SHA-256 without a central catalog file", () => {
+    assert.equal(fs.existsSync(path.join(DEFAULT_COLAB_DIR, "script_catalog.json")), false);
     const tempColab = path.join(tmp, "colab");
     fs.cpSync(path.join(DEFAULT_COLAB_DIR, "sources.json"), path.join(tempColab, "sources.json"));
-    fs.cpSync(path.join(DEFAULT_COLAB_DIR, "script_catalog.json"), path.join(tempColab, "script_catalog.json"));
     fs.cpSync(WORKFLOWS_DIR, path.join(tempColab, "workflows"), { recursive: true });
 
-    const clean = syncColabScripts(tempColab);
-    assert.equal(clean.workflows, 19);
-    assert.deepEqual(clean.updated, []);
+    const [, before] = loadColabCatalog(tempColab);
+    assert.equal(Object.keys(before.workflows).length, 19);
+    const oldSha = before.workflows["pony/pony_t2i.json"].script_sha256;
 
     const ponyPy = path.join(tempColab, "workflows", "pony", "pony_t2i.py");
-    fs.appendFileSync(ponyPy, "\n# touch\n");
-    const refreshed = syncColabScripts(tempColab);
-    assert.deepEqual(refreshed.updated, ["pony/pony_t2i.json"]);
+    fs.appendFileSync(ponyPy, "\n# edit\n");
+    const [, after] = loadColabCatalog(tempColab);
+    assert.notEqual(after.workflows["pony/pony_t2i.json"].script_sha256, oldSha);
+  });
+
+  it("imports a synced local workflow into a self-describing .py script that runs and packs cleanly", () => {
+    const tempColab = path.join(tmp, "colab-import");
+    fs.mkdirSync(path.join(tempColab, "workflows"), { recursive: true });
+    fs.cpSync(path.join(DEFAULT_COLAB_DIR, "sources.json"), path.join(tempColab, "sources.json"));
+
+    // Dry-run does not write to disk
+    const dry = importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, dryRun: true });
+    assert.equal(fs.existsSync(dry.scriptPath), false);
+    assert.equal(dry.workflow, "qwen/qwen_image_2_1_image_edit.json");
+    assert.deepEqual(dry.plugins, ["ComfyUI-GGUF"]);
+    assert.deepEqual(dry.missingModels, []);
+    assert.equal(dry.references.images.min, 0);
+    assert.ok(dry.references.images.max >= 1);
+
+    // Real import writes valid Python script auto-discovered by loadColabCatalog
+    const res = importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab });
+    assert.equal(fs.existsSync(res.scriptPath), true);
+
+    // Refuses overwrite without --force, allows with --force
+    assert.throws(
+      () => importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab }),
+      /已存在/,
+    );
+    importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, force: true });
+
+    // Unknown workflow throws clear error
+    assert.throws(
+      () => importColabWorkflow("nonexistent_workflow_xyz", { colabDir: tempColab }),
+      /找不到工作流/,
+    );
+
+    // Pack & verify using the freshly imported script!
+    const [importedCfg, importedScripts] = loadColabCatalog(tempColab);
+    assert.ok("qwen/qwen_image_2_1_image_edit.json" in importedScripts.workflows);
+    const taskPath = path.join(tmp, "imp-task.json");
+    fs.writeFileSync(
+      taskPath,
+      JSON.stringify({
+        id: "imp-1",
+        workflow: "qwen/qwen_image_2_1_image_edit.json",
+        prompt: "A blue lantern",
+        negative_prompt: "blur",
+        params: { seed: 7, steps: 10, cfg: 2, width: 512, height: 768 },
+        references: {},
+      }),
+    );
+    const outZip = path.join(tmp, "imp-1.zip");
+    packTask(taskPath, outZip, path.join(tempColab, "workflows"), importedCfg, importedScripts);
+    verifyLocal(outZip, path.join(tempColab, "workflows"), importedCfg, importedScripts);
+
+    // Execute generated Python run() with a mock context to verify syntax & call graph
+    const pyExec = spawnSync(
+      "python3",
+      [
+        "-B",
+        "-c",
+        `import importlib.util
+spec = importlib.util.spec_from_file_location('m', ${JSON.stringify(res.scriptPath)})
+m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+calls = []
+class Ctx:
+    prefix = 'p'
+    def prepare_comfy(self): pass
+    def stage_input(self, p, k, i): return p
+    def call_node(self, cls, **kw):
+        calls.append((cls, kw))
+        return tuple(f'{cls}_{i}' for i in range(4))
+    def collect_outputs(self): return ['ok.png']
+out = m.run(Ctx(), {'prompt': 'hi', 'negative_prompt': 'no', 'seed': 5, 'steps': 8, 'cfg': 2, 'width': 512, 'height': 768}, {'images': [], 'videos': []})
+assert out == ['ok.png']
+names = [c[0] for c in calls]
+assert 'UnetLoaderGGUF' in names and 'TextEncodeQwenImage21' in names and 'KSampler' in names and 'SaveImageAdvanced' in names, names
+`,
+      ],
+      { encoding: "utf8" },
+    );
+    assert.equal(pyExec.status, 0, pyExec.stderr);
   });
 });

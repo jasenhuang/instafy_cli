@@ -1,6 +1,6 @@
 # Colab Script Task 入口
 
-19 条工作流统一采用 **纯 `script` Task 模式**（本地 TS 打包 → CPU 校验 Drive 缓存 → GPU 批处理直接运行显式 Python 工作流脚本 → 收回结果），由 `instafy colab` 驱动，不启动 ComfyUI HTTP 服务。Colab 工作流脚本统一放在 `workflows/`（`.py`）；公共运行时代码放在 `runtime/`，静态配置放在 `colab/`（`script_catalog.json`、`sources.json`）。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（普通 ComfyUI 机器的 graph 工作流与离线打包请用 `instafy image/video/run/pack`。）
+19 条工作流统一采用 **纯 `script` Task 模式**（本地 TS 打包 → CPU 校验 Drive 缓存 → GPU 批处理直接运行显式 Python 工作流脚本 → 收回结果），由 `instafy colab` 驱动，不启动 ComfyUI HTTP 服务。每条工作流在 `workflows/<分组>/<名称>.py` 内通过 `NAME` 和 `SPEC` 自描述（自动发现、实时计算 SHA-256，无需单独维护中心目录或执行 sync）；公共运行时代码放在 `runtime/`，公共模型与插件源放在 `sources.json`。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（普通 ComfyUI 机器的 graph 工作流与离线打包请用 `instafy image/video/run/pack`。）
 
 **已生成模板不等于已在 Colab 全部跑通。** 17 条工作流中，Pony 已在 Colab T4 上完成安装和出图验证，其它工作流尚未进行 GPU 推理验证。没有自动替换找不到的模型，也没有删除原工作流中的附加 LoRA（pi-H3 的明确迁移差异除外）。
 
@@ -30,15 +30,17 @@ instafy colab describe pony/pony_t2i.json
 
 Colab 任务包固定采用 `execution: "script"`，不生成 `graph.json`：
 
-- 打包时从 `script_catalog.json` 读取对应脚本路径与 SHA-256，写入 `task.json` 的 `execution: "script"`、`script`、`script_sha256`；
+- 打包时自动读取对应 `workflows/<分组>/<name>.py` 顶部的 `SPEC` 并实时计算文件 SHA-256，写入 `task.json` 的 `execution: "script"`、`script`、`script_sha256`；
 - 任务包内仅包含 `task.json`、`sources.json`、`manifest.json` 和 `inputs/`（不包含模型权重、Python 代码、API Key 或浏览器 Cookie）；
 - Colab GPU 端直接通过 `runtime/workflow_runner.py` 子进程执行 `<namespace>/workflows/<分组>/<name>.py` 中的 `run(ctx, params, refs)`，不启动 ComfyUI HTTP 服务。
 
 ```bash
+instafy colab workflows
+instafy colab describe pony/pony_t2i.json
+instafy colab import qwen/qwen_image_2_1_t2i                          # 将本地 workflows/ 中已同步的工作流转为 .py
 instafy colab pack task.json -o task.zip
 instafy colab run task.zip --gpu T4 --dry-run
 instafy colab run task.zip --gpu T4
-instafy colab sync                     # 校验 workflows/**/*.py 并刷新 script_catalog.json 哈希
 ```
 
 任务包 ZIP 解压后的目录结构如下：

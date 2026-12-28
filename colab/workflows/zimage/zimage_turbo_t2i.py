@@ -1,6 +1,59 @@
 """Script implementation of zimage/zimage_turbo_t2i.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'zimage/zimage_turbo_t2i.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "cfg": {
+      "max": 100,
+      "min": 0,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 0,
+      "min": 0
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "diffusion_models/pornmasterZImage_turboV35Fp8.safetensors",
+    "loras/hina_ZImageTurbo_asianMix_v5.0-TQD-Lora.safetensors",
+    "loras/zimage-girl.safetensors",
+    "text_encoders/qwen_3_4b_fp8_mixed.safetensors",
+    "vae/ae.safetensors"
+  ],
+  "plugins": []
+}
+""")
 
 
 def run(ctx, params, refs):

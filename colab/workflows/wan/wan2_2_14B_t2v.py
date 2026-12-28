@@ -1,6 +1,58 @@
 """Script implementation of wan/wan2_2_14B_t2v.json (explicit in-process ComfyUI node calls)."""
+import json
 
 NAME = 'wan/wan2_2_14B_t2v.json'
+SPEC = json.loads(r"""
+{
+  "negative_prompt": true,
+  "params": {
+    "fps": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    },
+    "seconds": {
+      "min": 0.001,
+      "type": "number"
+    },
+    "seed": {
+      "max": 18446744073709551615,
+      "min": 0,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 8,
+      "type": "integer"
+    }
+  },
+  "references": {
+    "images": {
+      "max": 0,
+      "min": 0
+    },
+    "videos": {
+      "max": 0,
+      "min": 0
+    }
+  },
+  "models": [
+    "diffusion_models/wan2.2_t2v_high_noise_14B_fp8_scaled.safetensors",
+    "diffusion_models/wan2.2_t2v_low_noise_14B_fp8_scaled.safetensors",
+    "loras/wan2.2_t2v_A14b_high_noise_lora_rank64_lightx2v_4step_1217.safetensors",
+    "loras/wan2.2_t2v_A14b_low_noise_lora_rank64_lightx2v_4step_1217.safetensors",
+    "text_encoders/nsfw_wan_umt5-xxl_fp8_scaled.safetensors",
+    "vae/wan_2.1_vae.safetensors"
+  ],
+  "plugins": []
+}
+""")
 
 
 def run(ctx, params, refs):
