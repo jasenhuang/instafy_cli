@@ -31,7 +31,7 @@ def run(ctx, params, refs):
     n142 = ctx.call_node(
         'LoraLoaderModelOnly',
         lora_name='zimage-girl.safetensors',
-        strength_model=0.6,
+        strength_model=0.7,
         model=n106[0],
     )
     n99 = ctx.call_node(

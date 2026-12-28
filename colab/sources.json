@@ -78,6 +78,35 @@
         "UnetLoaderGGUF"
       ],
       "note": "Pinned to upstream HEAD resolved on 2026-12-12; UnetLoaderGGUF still requires only unet_name."
+    },
+    "ComfyUI_MiniMaxH3_Director": {
+      "git": "https://github.com/AIMixer/ComfyUI_MiniMaxH3_Director.git",
+      "ref": "6aad6daaa8b80f4231ba624a5a85bcaf4df9fe26",
+      "types": [
+        "MiniMaxH3Director",
+        "MiniMaxH3DirectorRefine"
+      ],
+      "note": "Pinned to upstream HEAD resolved on 2026-12-28 (AIMixer / AI搅拌手)."
+    },
+    "comfyui-kjnodes": {
+      "git": "https://github.com/kijai/ComfyUI-KJNodes.git",
+      "ref": "01cec8f4519e35fdbd4f3e40c8e72bcf3fe692db",
+      "types": [
+        "PathchSageAttentionKJ",
+        "MiniMaxH3MemoryEfficientSageAttentionPatch"
+      ],
+      "note": "Pinned to upstream HEAD resolved on 2026-12-28."
+    },
+    "ComfyUI-OpenH3Regenerate2KIC": {
+      "git": "https://github.com/slmonker/ComfyUI-OpenH3Regenerate2KIC.git",
+      "ref": "a85bd9664a752637c5ec88bf4b1930b4688fc251",
+      "types": [
+        "OpenH3ICDraft",
+        "OpenH3ICPrompt",
+        "OpenH3ICSigmas",
+        "OpenH3ICComposeLatent"
+      ],
+      "note": "Pinned to upstream HEAD resolved on 2026-12-28 (companion helper nodes and official silence_audio_124f.safetensors for Open-H3-Regenerate-2K-IC)."
     }
   },
   "models": {
@@ -126,6 +155,27 @@
           "mirror_url": "https://hf-mirror.com/Comfy-Org/Wan-Animate-2/resolve/e7181fe1896b7f2ce34120d1a3663413548240d7/clip_vision/clip_vision_h.safetensors",
           "metadata_url": "https://huggingface.co/api/models/Comfy-Org/Wan-Animate-2?blobs=true",
           "sha256": "64a7ef761bfccbadbaa3da77366aac4185a6c58fa5de5f589b42a65bcc21f161"
+        }
+      ]
+    },
+    "diffusion_models/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors": {
+      "bytes": 21054892728,
+      "sha256": "2299f7312f8e639581881c02a4579d3a1270f1540dacb264a4a39dd2e33f7d0e",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/OliviaRossi/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA/resolve/b1ffe8934a645a78b09271f6082681fd0544c2c7/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+          "mirror_url": "https://hf-mirror.com/OliviaRossi/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA/resolve/b1ffe8934a645a78b09271f6082681fd0544c2c7/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/OliviaRossi/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA/revision/b1ffe8934a645a78b09271f6082681fd0544c2c7?blobs=true",
+          "sha256": "2299f7312f8e639581881c02a4579d3a1270f1540dacb264a4a39dd2e33f7d0e"
+        },
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/orz99/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA/resolve/3762a15eed065bae27e569dafacb669cc0b7b3fa/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+          "mirror_url": "https://hf-mirror.com/orz99/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA/resolve/3762a15eed065bae27e569dafacb669cc0b7b3fa/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/orz99/Minimax-H3-SingularityV3-x-10ErosMax-Ref2VA/revision/3762a15eed065bae27e569dafacb669cc0b7b3fa?blobs=true",
+          "sha256": "2299f7312f8e639581881c02a4579d3a1270f1540dacb264a4a39dd2e33f7d0e"
         }
       ]
     },
@@ -295,6 +345,41 @@
         }
       ]
     },
+    "frame_interpolation/rife_v4.26.safetensors": {
+      "bytes": 22674688,
+      "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.26.safetensors",
+          "mirror_url": "https://hf-mirror.com/Comfy-Org/Frame-Interpolation/resolve/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc/frame_interpolation/rife_v4.26.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/Comfy-Org/Frame-Interpolation/revision/aa7009be4d1471ea0bac91d6fe4d7e4b637cbbfc?blobs=true",
+          "sha256": "151874592c877740e5db11522f4514df569eeafb0a0fcb2696f16e9e8d317c94"
+        }
+      ]
+    },
+    "latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors": {
+      "bytes": 690592992,
+      "sha256": "4f57821f5837f32f7142b67d815606dbd7550f194e5c769f7d6c3f83b146a5e6",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e/latent_upscale_models/minimax_h3_latent_upscaler_3d_v1_bf16.safetensors",
+          "mirror_url": "https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e/latent_upscale_models/minimax_h3_latent_upscaler_3d_v1_bf16.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/Comfy-Org/MiniMax-H3/revision/7361244d1a5a44bb6d1b3e72b9b2fe3d7bba968e?blobs=true",
+          "sha256": "4f57821f5837f32f7142b67d815606dbd7550f194e5c769f7d6c3f83b146a5e6"
+        },
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/Efficient-Large-Model/Open-H3-Regenerate-2K-IC/resolve/54a7104b204fb46486cf85c2f600942118186d57/latent_upsampler/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+          "mirror_url": "https://hf-mirror.com/Efficient-Large-Model/Open-H3-Regenerate-2K-IC/resolve/54a7104b204fb46486cf85c2f600942118186d57/latent_upsampler/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/Efficient-Large-Model/Open-H3-Regenerate-2K-IC/revision/54a7104b204fb46486cf85c2f600942118186d57?blobs=true",
+          "sha256": "4f57821f5837f32f7142b67d815606dbd7550f194e5c769f7d6c3f83b146a5e6"
+        }
+      ]
+    },
     "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors": {
       "bytes": 690592672,
       "sha256": "043e5a48e161610ef6c3ea974645220354d06fa618abca15f76d084812eb55c2",
@@ -320,6 +405,27 @@
           "mirror_url": "https://hf-mirror.com/TensorForger/Steppe-H3-Video/resolve/0a66a15bbbf78fccf71760bfbf877f4a55c7405b/steppe_h3_video_259M_4step.safetensors",
           "metadata_url": "https://huggingface.co/api/models/TensorForger/Steppe-H3-Video/revision/0a66a15bbbf78fccf71760bfbf877f4a55c7405b?blobs=true",
           "sha256": "1cf8f2460b16106a50d7d87d0640bc1f5e0c6a74612ce6e9a2f11dada689d31c"
+        }
+      ]
+    },
+    "loras/Motion_Repair_V2.safetensors": {
+      "bytes": 155110272,
+      "sha256": "edfa0e2858caeba7be9108883f61da8525d3c58af998c94ac7a449d9603d7574",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/JOKER141/MiniMax-H3-General-Motion-Continuity-Repair/resolve/1676b352bb9f62407f76aee2ad55db2f36d04471/Motion_Repair_V2.safetensors",
+          "mirror_url": "https://hf-mirror.com/JOKER141/MiniMax-H3-General-Motion-Continuity-Repair/resolve/1676b352bb9f62407f76aee2ad55db2f36d04471/Motion_Repair_V2.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/JOKER141/MiniMax-H3-General-Motion-Continuity-Repair/revision/1676b352bb9f62407f76aee2ad55db2f36d04471?blobs=true",
+          "sha256": "edfa0e2858caeba7be9108883f61da8525d3c58af998c94ac7a449d9603d7574"
+        },
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/RuminansiArt/MinimaxH3Lora/resolve/2b4719b353d18694ba819fa47d0442af8b4a607d/Motion_Repair_V2.safetensors",
+          "mirror_url": "https://hf-mirror.com/RuminansiArt/MinimaxH3Lora/resolve/2b4719b353d18694ba819fa47d0442af8b4a607d/Motion_Repair_V2.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/RuminansiArt/MinimaxH3Lora/revision/2b4719b353d18694ba819fa47d0442af8b4a607d?blobs=true",
+          "sha256": "edfa0e2858caeba7be9108883f61da8525d3c58af998c94ac7a449d9603d7574"
         }
       ]
     },
@@ -390,6 +496,20 @@
         }
       ]
     },
+    "loras/h3_character_swap_v1.5.safetensors": {
+      "bytes": 155110792,
+      "sha256": "8f2c3c3eba161df8d0c6099598b4730f641f5ce01e04cd16d2427cff8a35218f",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/2bc2ba34ec8b9f5bee7bddf33aa1522b8534a60f/h3_character_swap_v1.5.safetensors",
+          "mirror_url": "https://hf-mirror.com/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/2bc2ba34ec8b9f5bee7bddf33aa1522b8534a60f/h3_character_swap_v1.5.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/akatz-ai/MiniMax-H3-Character-Swap-LoRA/revision/2bc2ba34ec8b9f5bee7bddf33aa1522b8534a60f?blobs=true",
+          "sha256": "8f2c3c3eba161df8d0c6099598b4730f641f5ce01e04cd16d2427cff8a35218f"
+        }
+      ]
+    },
     "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors": {
       "bytes": 268494144,
       "sha256": "a28de7f305d2e62db376c5e8157a28143191444a3b58aaa580b59135b4102e47",
@@ -443,13 +563,68 @@
         }
       ]
     },
+    "loras/minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors": {
+      "bytes": 3926338288,
+      "sha256": "9d08ffe79fd252a5feec3b53f074fbc12bfea9bb486c84af21a5db46854d0198",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/RunningHubAI/rh-minimax-h3-hyperflow-8step-v1.0-comfyui-bf16.safetensors-lora/resolve/6ec49695732ebd011c587eb34b6693126506f892/minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors",
+          "mirror_url": "https://hf-mirror.com/RunningHubAI/rh-minimax-h3-hyperflow-8step-v1.0-comfyui-bf16.safetensors-lora/resolve/6ec49695732ebd011c587eb34b6693126506f892/minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/RunningHubAI/rh-minimax-h3-hyperflow-8step-v1.0-comfyui-bf16.safetensors-lora/revision/6ec49695732ebd011c587eb34b6693126506f892?blobs=true",
+          "sha256": "9d08ffe79fd252a5feec3b53f074fbc12bfea9bb486c84af21a5db46854d0198"
+        }
+      ]
+    },
+    "loras/minimax_h3_lms_v1.0_r64.safetensors": {
+      "bytes": 1239664536,
+      "sha256": "16f3195bc6bffa431c0598dc2031e520ba058b4fcbc9f104db9e3fdfdeacf60c",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/Efficient-Large-Model/Open-H3-Regenerate-2K-IC/resolve/54a7104b204fb46486cf85c2f600942118186d57/lora/minimax_h3_lms_v1.0_r64.safetensors",
+          "mirror_url": "https://hf-mirror.com/Efficient-Large-Model/Open-H3-Regenerate-2K-IC/resolve/54a7104b204fb46486cf85c2f600942118186d57/lora/minimax_h3_lms_v1.0_r64.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/Efficient-Large-Model/Open-H3-Regenerate-2K-IC/revision/54a7104b204fb46486cf85c2f600942118186d57?blobs=true",
+          "sha256": "16f3195bc6bffa431c0598dc2031e520ba058b4fcbc9f104db9e3fdfdeacf60c"
+        },
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/RunningHubAI/rh-minimax-h3-lms-v1.0-r64.safetensors-lora/resolve/3bbd0b6cd60b676ac91d3a7b86a143fd0cde776f/minimax_h3_lms_v1.0_r64.safetensors",
+          "mirror_url": "https://hf-mirror.com/RunningHubAI/rh-minimax-h3-lms-v1.0-r64.safetensors-lora/resolve/3bbd0b6cd60b676ac91d3a7b86a143fd0cde776f/minimax_h3_lms_v1.0_r64.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/RunningHubAI/rh-minimax-h3-lms-v1.0-r64.safetensors-lora/revision/3bbd0b6cd60b676ac91d3a7b86a143fd0cde776f?blobs=true",
+          "sha256": "16f3195bc6bffa431c0598dc2031e520ba058b4fcbc9f104db9e3fdfdeacf60c"
+        }
+      ]
+    },
+    "loras/minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors": {
+      "bytes": 5868430560,
+      "sha256": "a0c93dce50d9034cc084073b6c095d09ff25ad02351ac4d4f10113d67ae64ab3",
+      "status": "filename_size_match",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/slmonker/Open-H3-Regenerate-2K-IC-ComfyUI/resolve/7d6e5e288e9ff9d6f6812abb6540e84327fa74bf/minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors",
+          "mirror_url": "https://hf-mirror.com/slmonker/Open-H3-Regenerate-2K-IC-ComfyUI/resolve/7d6e5e288e9ff9d6f6812abb6540e84327fa74bf/minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/slmonker/Open-H3-Regenerate-2K-IC-ComfyUI/revision/7d6e5e288e9ff9d6f6812abb6540e84327fa74bf?blobs=true",
+          "sha256": "a0c93dce50d9034cc084073b6c095d09ff25ad02351ac4d4f10113d67ae64ab3"
+        }
+      ]
+    },
     "loras/minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors": {
       "bytes": 1956195288,
       "sha256": "5033da44d703c912b38c131a53580fcd212e483233e10cdce24e7a1cbd01bf9d",
-      "status": "unresolved",
-      "sources": [],
-      "lookup_url": "https://civitai.red/api/v1/model-versions/by-hash/5033da44d703c912b38c131a53580fcd212e483233e10cdce24e7a1cbd01bf9d",
-      "note": "Authenticated Civitai hash lookup: unresolved (HTTP 404); no same-name substitution."
+      "status": "exact_novel_sha256",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/father558/H3-Open-Regenerate-2K-ComfyUI-r128/resolve/df8d07f9715f2da78dc1d19bbdb6714a5242668f/minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+          "mirror_url": "https://hf-mirror.com/father558/H3-Open-Regenerate-2K-ComfyUI-r128/resolve/df8d07f9715f2da78dc1d19bbdb6714a5242668f/minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/father558/H3-Open-Regenerate-2K-ComfyUI-r128/revision/df8d07f9715f2da78dc1d19bbdb6714a5242668f?blobs=true",
+          "sha256": "5033da44d703c912b38c131a53580fcd212e483233e10cdce24e7a1cbd01bf9d"
+        }
+      ]
     },
     "loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors": {
       "bytes": 1956193000,
@@ -483,6 +658,20 @@
           "url": "https://civitai.red/api/download/models/3202732?fileId=3090387",
           "metadata_url": "https://civitai.red/api/v1/model-versions/by-hash/7098acf3ee75028fd9fcd948f50fcc8d995057fabb76f86bd3ca2c0ffc58e409",
           "sha256": "7098acf3ee75028fd9fcd948f50fcc8d995057fabb76f86bd3ca2c0ffc58e409"
+        }
+      ]
+    },
+    "loras/pi_h3_2step_adapter.safetensors": {
+      "bytes": 503383808,
+      "sha256": "2602688b12e2763fdbc1ad7e0c626b83942fbda511050f266a49dbcdc1db5f02",
+      "status": "verified_upstream_alternative",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/Lakonik/pi-H3/resolve/dc5e89e06d898f014f705e6b1108fa5b25f3b396/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors",
+          "mirror_url": "https://hf-mirror.com/Lakonik/pi-H3/resolve/dc5e89e06d898f014f705e6b1108fa5b25f3b396/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/Lakonik/pi-H3/revision/dc5e89e06d898f014f705e6b1108fa5b25f3b396?blobs=true",
+          "sha256": "2602688b12e2763fdbc1ad7e0c626b83942fbda511050f266a49dbcdc1db5f02"
         }
       ]
     },
@@ -1075,6 +1264,20 @@
         }
       ]
     },
+    "vae/minimax_h3_video_vae_int8_convrot.safetensors": {
+      "bytes": 2811065184,
+      "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e",
+      "status": "verified_upstream_alternative",
+      "sources": [
+        {
+          "provider": "hf",
+          "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors",
+          "mirror_url": "https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors",
+          "metadata_url": "https://huggingface.co/api/models/Comfy-Org/MiniMax-H3/revision/4b53a35191437de05370da548e59aeabe2a5a09a?blobs=true",
+          "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e"
+        }
+      ]
+    },
     "vae/qwen_image_2.1_vae_bf16.safetensors": {
       "bytes": 675509688,
       "sha256": "bb21f7473051e1ac368515dd3f2e15cd44d7a11748ee8823e1ddca3e4876b7c9",
@@ -1150,34 +1353,6 @@
       "sources": [],
       "lookup_url": "https://civitai.red/api/v1/model-versions/by-hash/4fd022bfcab08772fe0536b17ea1a3bbb5625be11e397868d1c5d891863d4c13",
       "note": "Authenticated Civitai hash lookup: unresolved (HTTP 404); no same-name substitution."
-    },
-    "loras/pi_h3_2step_adapter.safetensors": {
-      "bytes": 503383808,
-      "sha256": "2602688b12e2763fdbc1ad7e0c626b83942fbda511050f266a49dbcdc1db5f02",
-      "status": "verified_upstream_alternative",
-      "sources": [
-        {
-          "provider": "hf",
-          "url": "https://huggingface.co/Lakonik/pi-H3/resolve/dc5e89e06d898f014f705e6b1108fa5b25f3b396/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors",
-          "mirror_url": "https://hf-mirror.com/Lakonik/pi-H3/resolve/dc5e89e06d898f014f705e6b1108fa5b25f3b396/pi_h3_2step_adapter/diffusion_pytorch_model.safetensors",
-          "metadata_url": "https://huggingface.co/api/models/Lakonik/pi-H3/revision/dc5e89e06d898f014f705e6b1108fa5b25f3b396?blobs=true",
-          "sha256": "2602688b12e2763fdbc1ad7e0c626b83942fbda511050f266a49dbcdc1db5f02"
-        }
-      ]
-    },
-    "vae/minimax_h3_video_vae_int8_convrot.safetensors": {
-      "bytes": 2811065184,
-      "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e",
-      "status": "verified_upstream_alternative",
-      "sources": [
-        {
-          "provider": "hf",
-          "url": "https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors",
-          "mirror_url": "https://hf-mirror.com/Comfy-Org/MiniMax-H3/resolve/4b53a35191437de05370da548e59aeabe2a5a09a/vae/minimax_h3_video_vae_int8_convrot.safetensors",
-          "metadata_url": "https://huggingface.co/api/models/Comfy-Org/MiniMax-H3/revision/4b53a35191437de05370da548e59aeabe2a5a09a?blobs=true",
-          "sha256": "52a2c8c73583c86e4f41cdcce3a6ad0ea562987bc0bf3d60a0cef5f5c8e60c0e"
-        }
-      ]
     }
   },
   "workflows": {
@@ -1569,6 +1744,57 @@
         "loras/MysticXXX_MMH3-V5-ref2va.safetensors"
       ],
       "note": "Neutral default prompt; uses input supplied at runtime; no automatic stacking of latent upscalers."
+    },
+    "minimax_h3/minimax_h3_singularity_aio.json": {
+      "kind": "inventory",
+      "source": "minimax_h3_singularity_aio.json",
+      "nodes": [
+        "ComfyUI_MiniMaxH3_Director"
+      ],
+      "models": [
+        "diffusion_models/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+        "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "frame_interpolation/rife_v4.26.safetensors",
+        "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors",
+        "loras/Motion_Repair_V2.safetensors",
+        "loras/MysticXXX_MMH3-V5-ref2va.safetensors",
+        "loras/h3_character_swap_v1.5.safetensors",
+        "loras/minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+        "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "vae/minimax_h3_audio_vae_fp32.safetensors",
+        "vae/minimax_h3_video_vae_fp16.safetensors"
+      ],
+      "missing_model_names": [],
+      "ambiguous_model_paths": {},
+      "unclassified_types": [],
+      "note": "MiniMax H3 Director RV2V Singularity V3 + Open-H3 Regenerate 2K + RIFE 2x (A100 optimized: built-in BlockSparseAttention sol-attn, first-pass 640x1152, refine enable_tiling=false; script-only)."
+    },
+    "minimax_h3/minimax_h3_singularity_ic.json": {
+      "kind": "inventory",
+      "based_on": "minimax_h3/minimax_h3_singularity_aio.json",
+      "nodes": [
+        "ComfyUI-OpenH3Regenerate2KIC",
+        "ComfyUI_MiniMaxH3_Director"
+      ],
+      "models": [
+        "diffusion_models/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+        "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "frame_interpolation/rife_v4.26.safetensors",
+        "latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+        "loras/Motion_Repair_V2.safetensors",
+        "loras/MysticXXX_MMH3-V5-ref2va.safetensors",
+        "loras/h3_character_swap_v1.5.safetensors",
+        "loras/minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors",
+        "loras/minimax_h3_lms_v1.0_r64.safetensors",
+        "loras/minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors",
+        "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "vae/minimax_h3_audio_vae_fp32.safetensors",
+        "vae/minimax_h3_video_vae_fp16.safetensors"
+      ],
+      "missing_model_names": [],
+      "ambiguous_model_paths": {},
+      "unclassified_types": [],
+      "note": "MiniMax H3 Director RV2V Singularity V3 (640x1152) + Open-H3-Regenerate-2K-IC (ref2va In-Context 3-step up3 refiner, no fl2va) + RIFE 2x (A100 optimized with built-in BlockSparseAttention sol-attn; script-only)."
     }
   },
   "source_notes": {

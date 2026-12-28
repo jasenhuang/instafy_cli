@@ -1,59 +1,92 @@
-"""Script implementation of pony/pony_t2i.json (Pony SDXL two-pass generation)."""
+"""Script implementation of pony/pony_t2i.json (explicit in-process ComfyUI node calls)."""
 
-NAME = "pony/pony_t2i.json"
+NAME = 'pony/pony_t2i.json'
 
 
 def run(ctx, params, refs):
     ctx.prepare_comfy()
-    width = params.get("width", 512)
-    height = params.get("height", 768)
-    seed = params.get("seed", 42)
-    steps = params.get("steps", 28)
-    cfg = params.get("cfg", 7)
     prompt = params["prompt"]
     negative_prompt = params.get("negative_prompt", "")
+    ref_images = refs.get("images", [])
+    ref_videos = refs.get("videos", [])
+    seed = params.get('seed', 42)
+    steps = params.get('steps', 20)
+    cfg = params.get('cfg', 7)
 
-    model, clip, _embedded_vae = ctx.call_node(
-        "CheckpointLoaderSimple",
-        ckpt_name="YouR_Asian_GF_V4.safetensors",
+    n10 = (cfg,)
+    n1 = ctx.call_node(
+        'CheckpointLoaderSimple',
+        ckpt_name='YouR_Asian_GF_V4.safetensors',
     )
-    vae = ctx.call_node("VAELoader", vae_name="sdxl_vae.safetensors")[0]
-    clip = ctx.call_node("CLIPSetLastLayer", clip=clip, stop_at_clip_layer=-2)[0]
-    positive = ctx.call_node("CLIPTextEncode", clip=clip, text=prompt)[0]
-    negative = ctx.call_node("CLIPTextEncode", clip=clip, text=negative_prompt)[0]
-    latent = ctx.call_node("EmptyLatentImage", width=width, height=height, batch_size=1)[0]
-
-    latent = ctx.call_node(
-        "KSampler",
-        model=model,
+    n2 = ctx.call_node(
+        'CLIPTextEncode',
+        text=prompt,
+        clip=n1[1],
+    )
+    n3 = ctx.call_node(
+        'CLIPTextEncode',
+        text=negative_prompt,
+        clip=n1[1],
+    )
+    n11 = (steps,)
+    n16 = ctx.call_node(
+        'ResolutionSelector',
+        aspect_ratio='9:16 (Portrait Widescreen)',
+        megapixels=0.7,
+        multiple=8,
+    )
+    width = params.get('width', n16[0])
+    height = params.get('height', n16[1])
+    n4 = ctx.call_node(
+        'EmptyLatentImage',
+        width=width,
+        height=height,
+        batch_size=1,
+    )
+    n5 = ctx.call_node(
+        'KSampler',
         seed=seed,
-        steps=steps,
-        cfg=cfg,
-        sampler_name="euler",
-        scheduler="normal",
-        positive=positive,
-        negative=negative,
-        latent_image=latent,
-        denoise=1.0,
-    )[0]
-    latent = ctx.call_node(
-        "LatentUpscaleBy",
-        samples=latent,
-        upscale_method="nearest-exact",
+        steps=n11[0],
+        cfg=n10[0],
+        sampler_name='euler',
+        scheduler='normal',
+        denoise=1,
+        model=n1[0],
+        positive=n2[0],
+        negative=n3[0],
+        latent_image=n4[0],
+    )
+    n12 = ctx.call_node(
+        'LatentUpscaleBy',
+        upscale_method='nearest-exact',
         scale_by=1.5,
-    )[0]
-    latent = ctx.call_node(
-        "KSampler",
-        model=model,
+        samples=n5[0],
+    )
+    n13 = ctx.call_node(
+        'KSampler',
         seed=seed,
         steps=15,
-        cfg=cfg,
-        sampler_name="euler",
-        scheduler="normal",
-        positive=positive,
-        negative=negative,
-        latent_image=latent,
+        cfg=n10[0],
+        sampler_name='euler',
+        scheduler='normal',
         denoise=0.5,
-    )[0]
-    images = ctx.call_node("VAEDecode", samples=latent, vae=vae)[0]
-    return ctx.save_image(images)
+        model=n1[0],
+        positive=n2[0],
+        negative=n3[0],
+        latent_image=n12[0],
+    )
+    n15 = ctx.call_node(
+        'VAELoader',
+        vae_name='sdxl_vae.safetensors',
+    )
+    n6 = ctx.call_node(
+        'VAEDecode',
+        samples=n13[0],
+        vae=n15[0],
+    )
+    n7 = ctx.call_node(
+        'SaveImage',
+        filename_prefix='novel_colab/test',
+        images=n6[0],
+    )
+    return ctx.collect_outputs()

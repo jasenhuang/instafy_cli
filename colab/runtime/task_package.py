@@ -11,8 +11,10 @@ from colab_comfyui import path_in
 
 MAX_PACKAGE_BYTES = 2 * 1024**3
 ALLOWED_EXTS = {
-    'images': {'.png', '.jpg', '.jpeg', '.webp', '.bmp'},
-    'videos': {'.mp4', '.mov', '.webm', '.mkv', '.avi'},
+    'images': {'.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'},
+    'videos': {'.mp4', '.m4v', '.mov', '.webm', '.mkv', '.avi', '.mpg', '.mpeg'},
+    'audios': {'.mp3', '.wav', '.flac', '.m4a', '.aac', '.ogg', '.oga', '.opus', '.aiff', '.aif', '.wma'},
+    'pose': {'.mp4', '.m4v', '.mov', '.webm', '.mkv', '.avi', '.mpg', '.mpeg'},
 }
 
 
@@ -72,16 +74,35 @@ def load_package(path, destination=None):
             if archive.getinfo(name).file_size != spec['bytes'] or sha != spec['sha256']:
                 raise ValueError(f'Package checksum mismatch: {name}')
         refs = data['task'].get('references', {})
-        if (not isinstance(refs, dict) or set(refs) != {'images', 'videos'} or any(
-                not isinstance(values, list) or any(not isinstance(name, str) for name in values)
-                for values in refs.values())):
+        allowed_ref_keys = {'images', 'videos', 'audios', 'pose'}
+        if (not isinstance(refs, dict) or not {'images', 'videos'}.issubset(refs)
+                or not set(refs).issubset(allowed_ref_keys)):
             raise ValueError('Invalid package reference lists')
-        for kind, values in refs.items():
-            for index, name in enumerate(values, 1):
+        for kind in ('images', 'videos', 'audios'):
+            if kind == 'audios' and kind not in refs:
+                continue
+            values = refs[kind]
+            if not isinstance(values, list) or any(not isinstance(name, str) for name in values):
+                raise ValueError('Invalid package reference lists')
+        if 'pose' in refs and not isinstance(refs['pose'], str):
+            raise ValueError('Invalid package reference lists')
+        referenced = set()
+        for kind in ('images', 'videos', 'audios'):
+            if kind == 'audios' and kind not in refs:
+                continue
+            for index, name in enumerate(refs[kind], 1):
                 suffix = PurePosixPath(name).suffix
                 if name != f'inputs/{kind}/{index:02d}{suffix}' or suffix not in ALLOWED_EXTS[kind]:
                     raise ValueError('Non-normalized package reference path')
-        referenced = {name for values in refs.values() for name in values}
+                referenced.add(name)
+        if 'pose' in refs:
+            pose_name = refs['pose']
+            suffix = PurePosixPath(pose_name).suffix
+            matches_own = pose_name == f'inputs/pose/01{suffix}' and suffix in ALLOWED_EXTS['pose']
+            reuses_video = pose_name in refs['videos']
+            if not matches_own and not reuses_video:
+                raise ValueError('Non-normalized package reference path')
+            referenced.add(pose_name)
         if (referenced != set(names) - set(metadata) - {'manifest.json'}
                 or any(not name.startswith('inputs/') for name in referenced)):
             raise ValueError('Package reference files do not match the task')

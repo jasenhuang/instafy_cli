@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """In-process script execution backend for Colab task packages (no HTTP server / graph)."""
 import argparse
+import asyncio
 import hashlib
 import importlib.util
 import inspect
@@ -100,6 +101,11 @@ class ScriptContext:
         mapping = self._nodes.NODE_CLASS_MAPPINGS
         return mapping
 
+    def _run_maybe_async(self, value):
+        if inspect.iscoroutine(value):
+            return asyncio.run(value)
+        return value
+
     def _init_extra_nodes(self):
         if self._extra_initialized:
             return
@@ -107,14 +113,38 @@ class ScriptContext:
         init = getattr(self._nodes, 'init_extra_nodes', None)
         if not callable(init):
             return
-        for kwargs in ({}, {'init_custom_nodes': True, 'init_api_nodes': True}):
+        for kwargs in ({'init_custom_nodes': True, 'init_api_nodes': True}, {}):
             try:
-                init(**kwargs)
+                self._run_maybe_async(init(**kwargs))
                 return
             except TypeError:
                 continue
-            except Exception:
-                return
+
+    def _call_v3_node(self, cls, inputs):
+        from comfy_api.latest import _io, io
+        valid_inputs = cls.INPUT_TYPES()
+        _, hidden_spec, v3_data = _io.get_finalized_class_inputs(valid_inputs, inputs)
+        hidden_values = {}
+        if hidden_spec:
+            hidden_map = {
+                io.Hidden.unique_id.name: (io.Hidden.unique_id, str(self._current_node_id or '0')),
+                io.Hidden.prompt.name: (io.Hidden.prompt, {}),
+                io.Hidden.extra_pnginfo.name: (io.Hidden.extra_pnginfo, {}),
+                io.Hidden.dynprompt.name: (io.Hidden.dynprompt, None),
+            }
+            for name, (key, val) in hidden_map.items():
+                if name in hidden_spec:
+                    hidden_values[key] = val
+        v3_data['hidden_inputs'] = hidden_values
+        if hasattr(cls, 'VALIDATE_CLASS'):
+            cls.VALIDATE_CLASS()
+        class_clone = cls.PREPARE_CLASS_CLONE(v3_data)
+        nested = _io.build_nested_inputs(inputs, v3_data, input_is_list=bool(getattr(cls, 'INPUT_IS_LIST', False)))
+        function = getattr(class_clone, cls.FUNCTION)
+        result = self._run_maybe_async(function(**nested))
+        if hasattr(result, 'args'):
+            return result.args
+        return result
 
     def call_node(self, class_type, **inputs):
         mapping = self._node_mapping()
@@ -124,6 +154,8 @@ class ScriptContext:
         if class_type not in mapping:
             raise KeyError(f'ComfyUI node is not registered: {class_type}')
         cls = mapping[class_type]
+        if hasattr(cls, 'PREPARE_CLASS_CLONE') and hasattr(cls, 'INPUT_TYPES'):
+            return self._call_v3_node(cls, inputs)
         node = cls()
         function = getattr(node, cls.FUNCTION)
         try:
@@ -142,7 +174,10 @@ class ScriptContext:
                     hidden[name] = value
             if hidden:
                 inputs = {**hidden, **inputs}
-        return function(**inputs)
+        result = self._run_maybe_async(function(**inputs))
+        if hasattr(result, 'args'):
+            return result.args
+        return result
 
     def collect_outputs(self):
         if not self.output_dir.exists():

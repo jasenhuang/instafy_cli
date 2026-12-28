@@ -114,6 +114,30 @@
       "name": "zimage_turbo_t2i",
       "sha1": "e95c308d1d8ca18a829f19beebb6e9df5a31052b",
       "syncedAt": "2026-12-25T11:37:23.593Z"
+    },
+    "minimax_h3_director/minimax_h3_singularity_aio.json": {
+      "file": "minimax_h3_director/minimax_h3_singularity_aio.json",
+      "name": "minimax_h3_singularity_aio",
+      "sha1": "d931fc3e5c1e7419a13f628f7de74a829d808e3b",
+      "syncedAt": "2026-12-28T11:21:15.642Z"
+    },
+    "minimax_h3_director/minimax_h3_singularity.json": {
+      "file": "minimax_h3_director/minimax_h3_singularity.json",
+      "name": "minimax_h3_singularity",
+      "sha1": "e62b173bc0092f75e37034d4c974b294393df60b",
+      "syncedAt": "2026-12-28T11:21:15.645Z"
+    },
+    "minimax_h3_director/minimax_h3_rv2v.json": {
+      "file": "minimax_h3_director/minimax_h3_rv2v.json",
+      "name": "minimax_h3_rv2v",
+      "sha1": "40db62404c5b0dd31a4010e06ba9a8000f38206a",
+      "syncedAt": "2026-12-28T11:21:15.649Z"
+    },
+    "minimax_h3_director/minimax_h3_singularity_ic.json": {
+      "file": "minimax_h3_director/minimax_h3_singularity_ic.json",
+      "name": "minimax_h3_singularity_ic",
+      "sha1": "ae876579ed2b99a3cd33e1824e1c15ad6445e695",
+      "syncedAt": "2026-12-28T11:21:15.653Z"
     }
   }
 }

@@ -12,16 +12,15 @@ def run(ctx, params, refs):
     width = params.get('width', 736)
     height = params.get('height', 1280)
     seed = params.get('seed', 42)
-    steps = params.get('steps', 8)
+    steps = params.get('steps', 20)
     cfg = params.get('cfg', 1)
     img_0 = ctx.stage_input(ref_images[0], 'images', 0) if len(ref_images) > 0 else None
-    img_1 = ctx.stage_input(ref_images[1], 'images', 1) if len(ref_images) > 1 else None
 
     n497 = (steps,)
     n498 = (cfg,)
     n486 = ctx.call_node(
         'UnetLoaderGGUF',
-        unet_name='qwen-image-2.1-turbo-Q8_0.gguf',
+        unet_name='qwen-image-2.1-UC-Q8_0.gguf',
     )
     n499 = ctx.call_node(
         'LoraLoaderModelOnly',
@@ -52,13 +51,6 @@ def run(ctx, params, refs):
         'VAELoader',
         vae_name='qwen_image_2.1_vae_bf16.safetensors',
     )
-    n489 = None
-    if img_1 is not None:
-        n489 = ctx.call_node(
-            'LoadImage',
-            image=img_1,
-        )
-
     args = {
         'prompt': prompt,
         'negative_prompt': negative_prompt,
@@ -68,8 +60,6 @@ def run(ctx, params, refs):
     }
     if n470 is not None:
         args['images.image_1'] = n470[0]
-    if n489 is not None:
-        args['images.image_2'] = n489[0]
     n485 = ctx.call_node('TextEncodeQwenImage21', **args)
     n480 = ctx.call_node(
         'EmptyLatentImage',
@@ -77,7 +67,7 @@ def run(ctx, params, refs):
         height=height,
         batch_size=1,
     )
-    n483 = (n485[2],)
+    n483 = (n480[0],)
     n482 = ctx.call_node(
         'KSampler',
         seed=seed,

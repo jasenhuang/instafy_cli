@@ -62,7 +62,7 @@
         "text_encoders/qwen_3_8b_fp8mixed.safetensors",
         "vae/full_encoder_small_decoder.safetensors"
       ],
-      "negative_prompt": false,
+      "negative_prompt": true,
       "params": {
         "cfg": {
           "max": 100,
@@ -104,7 +104,7 @@
         }
       },
       "script": "flux/flux2_klein_i2i.py",
-      "script_sha256": "ac4e0b16459121727c05570ebc01b93aa98c4f00298c2cde9e2782a36744e836"
+      "script_sha256": "db7e86d7d04e3dd2cb534cc1039d01a6f9b151d8c828d825a67d70a71da94d4e"
     },
     "flux/flux2_klein_t2i.json": {
       "models": [
@@ -324,7 +324,202 @@
         }
       },
       "script": "minimax_h3/minimax_h3_r2v.py",
-      "script_sha256": "0237c9bb241a45d8a698cc73df6ff20562000a831ce41e5ff93d2a109161d3e8"
+      "script_sha256": "bb3f052f2e13efa8bf63698d03d67172bf43ac49dfcaa3af0d0ff2a63e1c5fc7"
+    },
+    "minimax_h3/minimax_h3_singularity_aio.json": {
+      "models": [
+        "diffusion_models/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+        "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "frame_interpolation/rife_v4.26.safetensors",
+        "latent_upscale_models/minimax_h3_latent_upscaler_3d_fp16.safetensors",
+        "loras/Motion_Repair_V2.safetensors",
+        "loras/MysticXXX_MMH3-V5-ref2va.safetensors",
+        "loras/h3_character_swap_v1.5.safetensors",
+        "loras/minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+        "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "vae/minimax_h3_audio_vae_fp32.safetensors",
+        "vae/minimax_h3_video_vae_fp16.safetensors"
+      ],
+      "negative_prompt": false,
+      "params": {
+        "cfg": {
+          "max": 30,
+          "min": 0,
+          "type": "number"
+        },
+        "fps": {
+          "max": 120,
+          "min": 1,
+          "type": "number"
+        },
+        "height": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 32,
+          "type": "integer"
+        },
+        "megapixels": {
+          "max": 16,
+          "min": 0.1,
+          "type": "number"
+        },
+        "seconds": {
+          "min": 0.1,
+          "type": "number"
+        },
+        "seed": {
+          "max": 18446744073709551615,
+          "min": 0,
+          "type": "integer"
+        },
+        "sol_tau": {
+          "max": 4,
+          "min": 0,
+          "type": "number"
+        },
+        "steps": {
+          "max": 10000,
+          "min": 1,
+          "type": "integer"
+        },
+        "width": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 32,
+          "type": "integer"
+        }
+      },
+      "plugins": [
+        "ComfyUI_MiniMaxH3_Director"
+      ],
+      "references": {
+        "images": {
+          "max": 9,
+          "min": 0
+        },
+        "videos": {
+          "max": 3,
+          "min": 1
+        }
+      },
+      "script": "minimax_h3/minimax_h3_singularity_aio.py",
+      "script_only": true,
+      "script_sha256": "1b63f49a80ed64440cb148b21819e921d0754ca707759e3a6637217b779e3a2f"
+    },
+    "minimax_h3/minimax_h3_singularity_ic.json": {
+      "models": [
+        "diffusion_models/Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors",
+        "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors",
+        "frame_interpolation/rife_v4.26.safetensors",
+        "latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+        "loras/Motion_Repair_V2.safetensors",
+        "loras/MysticXXX_MMH3-V5-ref2va.safetensors",
+        "loras/h3_character_swap_v1.5.safetensors",
+        "loras/minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors",
+        "loras/minimax_h3_lms_v1.0_r64.safetensors",
+        "loras/minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors",
+        "text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "vae/minimax_h3_audio_vae_fp32.safetensors",
+        "vae/minimax_h3_video_vae_fp16.safetensors"
+      ],
+      "negative_prompt": false,
+      "params": {
+        "cfg": {
+          "max": 30,
+          "min": 0,
+          "type": "number"
+        },
+        "fps": {
+          "max": 120,
+          "min": 1,
+          "type": "number"
+        },
+        "height": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 32,
+          "type": "integer"
+        },
+        "ic_chunk_frames": {
+          "max": 362,
+          "min": 22,
+          "multiple_of": 17,
+          "remainder": 5,
+          "type": "integer"
+        },
+        "ic_sampler": {
+          "enum": [
+            "up3",
+            "up4",
+            "hf8"
+          ],
+          "type": "string"
+        },
+        "ic_sharp_strength": {
+          "max": 2,
+          "min": 0,
+          "type": "number"
+        },
+        "megapixels": {
+          "max": 16,
+          "min": 0.1,
+          "type": "number"
+        },
+        "refine_height": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 32,
+          "type": "integer"
+        },
+        "refine_width": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 32,
+          "type": "integer"
+        },
+        "seconds": {
+          "min": 0.1,
+          "type": "number"
+        },
+        "seed": {
+          "max": 18446744073709551615,
+          "min": 0,
+          "type": "integer"
+        },
+        "sol_tau": {
+          "max": 4,
+          "min": 0,
+          "type": "number"
+        },
+        "steps": {
+          "max": 10000,
+          "min": 1,
+          "type": "integer"
+        },
+        "width": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 32,
+          "type": "integer"
+        }
+      },
+      "plugins": [
+        "ComfyUI-OpenH3Regenerate2KIC",
+        "ComfyUI_MiniMaxH3_Director"
+      ],
+      "references": {
+        "images": {
+          "max": 9,
+          "min": 0
+        },
+        "videos": {
+          "max": 3,
+          "min": 1
+        }
+      },
+      "script": "minimax_h3/minimax_h3_singularity_ic.py",
+      "script_only": true,
+      "script_sha256": "382867b4450f7b8b7310f316cd01b25bb2706dd544c0f05fe8b29b36e20ee976"
     },
     "pi-H3/pi_h3_i2v.json": {
       "models": [
@@ -376,7 +571,7 @@
         }
       },
       "script": "pi-H3/pi_h3_i2v.py",
-      "script_sha256": "d5b4881bd4af1230547e25284dff80861c69f02cfbba87b481007533bad90f05"
+      "script_sha256": "1586c20108cb377ee22c560b3a820df643a1b1520eb36a2c7d787945e4b941fc"
     },
     "pi-H3/pi_h3_r2v.json": {
       "models": [
@@ -429,7 +624,7 @@
         }
       },
       "script": "pi-H3/pi_h3_r2v.py",
-      "script_sha256": "14934bb7d008d5636d10ec8cb794f35e80bcfaf94324886e0a2c6c5cf42705c9"
+      "script_sha256": "9b4dee7c3fbf0ddde301d8859e1dd192cd9a720423c6de032ad75e567c22fcf6"
     },
     "pony/pony_t2i.json": {
       "models": [
@@ -478,7 +673,7 @@
         }
       },
       "script": "pony/pony_t2i.py",
-      "script_sha256": "d42bf15b5114c947ca13c60f650cea63b6a524c7d3f496dfae74a09d71c90aa8"
+      "script_sha256": "af1bfc5d770ce5cdce44a611a21f1c1defa515a76c51341361c057433e936478"
     },
     "qwen/NoctQ_Anime_V1_workflow.json": {
       "models": [
@@ -578,9 +773,62 @@
         }
       },
       "script": "qwen/NoctQ_V4_workflow.py",
-      "script_sha256": "ef01b7cd70e46110bcb0e06dd3aa18ba0a66246899d66cb9485f000c667c91c3"
+      "script_sha256": "a4ad749ec48bde311ccbfe2c40729bb625055fbfb9fb0f36d845eb1814ff15a6"
     },
     "qwen/qwen_image_2_1_image_edit.json": {
+      "models": [
+        "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
+        "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
+        "unet/qwen-image-2.1-UC-Q8_0.gguf",
+        "vae/qwen_image_2.1_vae_bf16.safetensors"
+      ],
+      "negative_prompt": true,
+      "params": {
+        "cfg": {
+          "max": 100,
+          "min": 0,
+          "type": "number"
+        },
+        "height": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 8,
+          "type": "integer"
+        },
+        "seed": {
+          "max": 18446744073709551615,
+          "min": 0,
+          "type": "integer"
+        },
+        "steps": {
+          "max": 10000,
+          "min": 1,
+          "type": "integer"
+        },
+        "width": {
+          "max": 8192,
+          "min": 32,
+          "multiple_of": 8,
+          "type": "integer"
+        }
+      },
+      "plugins": [
+        "ComfyUI-GGUF"
+      ],
+      "references": {
+        "images": {
+          "max": 1,
+          "min": 1
+        },
+        "videos": {
+          "max": 0,
+          "min": 0
+        }
+      },
+      "script": "qwen/qwen_image_2_1_image_edit.py",
+      "script_sha256": "e54f24a0f9be0294a37bd964c99590855dfbb989e9bb002e1f4f91148db36f36"
+    },
+    "qwen/qwen_image_2_1_t2i.json": {
       "models": [
         "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
         "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
@@ -622,47 +870,6 @@
       ],
       "references": {
         "images": {
-          "max": 2,
-          "min": 1
-        },
-        "videos": {
-          "max": 0,
-          "min": 0
-        }
-      },
-      "script": "qwen/qwen_image_2_1_image_edit.py",
-      "script_sha256": "398b189b14539ee068113ff3cacbf6e0948efaa9012f3bb750053fe90d04c601"
-    },
-    "qwen/qwen_image_2_1_t2i.json": {
-      "models": [
-        "loras/hina_QwenImage2.1_asianMix_v4.0-R4.safetensors",
-        "text_encoders/qwen3vl_8b_int8_convrot.safetensors",
-        "unet/qwen-image-2.1-turbo-Q8_0.gguf",
-        "vae/qwen_image_2.1_vae_bf16.safetensors"
-      ],
-      "negative_prompt": true,
-      "params": {
-        "cfg": {
-          "max": 100,
-          "min": 0,
-          "type": "number"
-        },
-        "seed": {
-          "max": 18446744073709551615,
-          "min": 0,
-          "type": "integer"
-        },
-        "steps": {
-          "max": 10000,
-          "min": 1,
-          "type": "integer"
-        }
-      },
-      "plugins": [
-        "ComfyUI-GGUF"
-      ],
-      "references": {
-        "images": {
           "max": 0,
           "min": 0
         },
@@ -672,7 +879,7 @@
         }
       },
       "script": "qwen/qwen_image_2_1_t2i.py",
-      "script_sha256": "9d3966f3ddc34f6cefe7aa0eadeb143ac113320e3e9ea02b1a9a6439a397b6bf"
+      "script_sha256": "bcda8341ea8d04140109089f14f6e8fb67f7206e80c983a6962ab457f617b9d8"
     },
     "wan/wan2_2_14B_i2v.json": {
       "models": [
@@ -773,7 +980,7 @@
         "clip_vision/clip_vision_h.safetensors",
         "diffusion_models/wan_animate_2_distill_int8_convrot.safetensors",
         "text_encoders/umt5_xxl_fp8_e4m3fn_scaled.safetensors",
-        "vae/Wan2_1_VAE_bf16.safetensors"
+        "vae/wan_2.1_vae.safetensors"
       ],
       "negative_prompt": true,
       "params": {
@@ -815,7 +1022,7 @@
         }
       },
       "script": "wan/wan_animate2_v2v.py",
-      "script_sha256": "2eb35ee188a370208ea0c11f61cc70926245540988c48e5757404c0f8dc9eadf"
+      "script_sha256": "05498fa2b7b967153820d34bf34f72d9c3764c6536166d11ccf22b1e9142f830"
     },
     "zimage/zimage_turbo_t2i.json": {
       "models": [
@@ -867,7 +1074,7 @@
         }
       },
       "script": "zimage/zimage_turbo_t2i.py",
-      "script_sha256": "9d326ef3438318af3610081b5ac331018a361bd41abcf28c0e7dad4bca1c631e"
+      "script_sha256": "8a124bdfb123f739c814d84157ff6691dfbc853917f012e648ab59438474e316"
     }
   }
 }

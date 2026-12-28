@@ -14,7 +14,7 @@ def run(ctx, params, refs):
     seed = params.get('seed', 42)
     steps = params.get('steps', 6)
     fps = params.get('fps', 24)
-    seconds = params.get('seconds', 10)
+    seconds = params.get('seconds', 15)
     img_0 = ctx.stage_input(ref_images[0], 'images', 0) if len(ref_images) > 0 else None
     vid_0 = ctx.stage_input(ref_videos[0], 'videos', 0) if len(ref_videos) > 0 else None
 
@@ -147,10 +147,9 @@ def run(ctx, params, refs):
         'latent': n183[0],
     }
     n182 = ctx.call_node('MinimaxH3LatentUpscaler3D', **args)
-    n184 = (n125[0],)
     n122 = ctx.call_node(
         'VAEDecode',
-        samples=n184[0],
+        samples=n182[0],
         vae=n119[0],
     )
     n121 = ctx.call_node(

@@ -9,6 +9,8 @@ def run(ctx, params, refs):
     negative_prompt = params.get("negative_prompt", "")
     ref_images = refs.get("images", [])
     ref_videos = refs.get("videos", [])
+    width = params.get('width', 736)
+    height = params.get('height', 1280)
     seed = params.get('seed', 42)
     steps = params.get('steps', 8)
     cfg = params.get('cfg', 1)
@@ -38,16 +40,10 @@ def run(ctx, params, refs):
         resolution=1024,
         clip=n472[0],
     )
-    n483 = ctx.call_node(
-        'ResolutionSelector',
-        aspect_ratio='9:16 (Portrait Widescreen)',
-        megapixels=1,
-        multiple=8,
-    )
     n474 = ctx.call_node(
         'EmptyLatentImage',
-        width=n483[0],
-        height=n483[1],
+        width=width,
+        height=height,
         batch_size=1,
     )
     n476 = ctx.call_node(

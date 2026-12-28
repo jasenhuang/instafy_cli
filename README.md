@@ -1,6 +1,6 @@
 # instafy
 
-调用 `novel` 机器上 ComfyUI 服务的命令行工具：给一段提示词（可选参考图 / 视频 / 音频、指定工作流），拿到图片或视频。
+调用 ComfyUI 服务的命令行工具：给一段提示词（可选参考图 / 视频 / 音频、指定工作流），直接通过 HTTP 接口拿到图片或视频；也支持通过 `instafy pack` 将工作流、参数与参考素材打成与 `instafy colab` 格式统一的独立 `.zip` 任务包，手动上传到任意 ComfyUI 机器解压后即可运行。
 
 默认连 `http://127.0.0.1:8188`，也可以把地址写进 `~/.instafy.json`，或用 `--url` / `INSTAFY_COMFY_URL` 临时覆盖。默认地址不是本机时请把 ComfyUI 监听在可访问地址上，或自己先做端口转发。
 
@@ -32,9 +32,40 @@ instafy video -rv ./pose.mp4 -ra ./bgm.mp3 --ref ./first.png -p "镜头跟随人
 instafy run wan/wan_animate2_v2v --ref ./first.png --ref-video ./pose.mp4 -p "人物跳舞"
 instafy workflows            # 按远端目录列出工作流及可调参数
 instafy run zimage_turbo_t2i -p "雪夜小木屋" --steps 6 --json
+
+# 离线打统一格式任务包（与 instafy colab 格式一致，内置零依赖 run.py）
+instafy pack -w wan/wan_animate2_v2v --ref ./first.png -rv ./pose.mp4 -p "人物跳舞" -o ./dance.zip
+instafy pack ./colab/examples/pony_01.json -o ./pony.zip
+instafy pack ./colab/examples/pony_01.json -o ./pony-colab.zip --no-runner   # 纯数据 Colab 包
 ```
 
 生成结果默认存到 `./outputs/`（`-o/--out` 可改），成功时 stdout 每行一个文件路径，进度日志走 stderr。
+
+### 离线任务打包（`instafy pack`）
+
+`instafy pack` 不绑定任何目标机器，只在本地把工作流、配置参数、参考图 / 视频 / 音频打成一个无压缩 `ZIP_STORED` 任务包，结构与 `instafy colab` 统一，并默认附带零依赖 Python 3 脚本 `run.py`：
+
+```text
+<task>.zip
+├── task.json       # schema_version=1、id、workflow、prompt、negative_prompt、params、规范化 references
+├── graph.json      # 填入参数与规范化素材相对路径（inputs/...）的 ComfyUI API 图（script 模式不含）
+├── sources.json    # 资源版本快照（Colab 工作流自动填充固定 commit/hash；其它工作流为空快照）
+├── manifest.json   # 包内除自身外全部文件的 bytes 与 SHA-256 校验清单
+├── run.py          # 自包含执行脚本（仅用 Python 3 标准库；传 --no-runner 可省略以输出纯数据 Colab 包）
+└── inputs/         # 规范化素材：images/01.png、videos/01.mp4、audios/01.mp3、pose/01.mp4
+```
+
+将 `.zip` 手动上传到任意有 ComfyUI 的机器后，直接解压运行即可：
+
+```bash
+unzip dance.zip -d dance && cd dance
+python3 run.py                                  # 默认连本机 http://127.0.0.1:8188，结果落盘到 ./outputs/
+python3 run.py --url http://127.0.0.1:8188 -o ./out
+python3 run.py --async                          # 提交后立即打印 prompt_id 退出
+python3 run.py --dry-run                        # 仅校验 manifest.json 与工作流图，不提交
+```
+
+`run.py` 会自动校验 `manifest.json` 的 SHA-256、将 `inputs/` 上传到本机 ComfyUI 隔离目录 `instafy_tasks/<id>_<run_id>/`（避免并发覆盖）、自动裁剪未传参考槽位与重写 `MiniMaxH3Director` 路径，完成后把产出文件和 `result.json` 保存到 `./outputs/`。
 
 ### 异步提交与轮询
 

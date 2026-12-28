@@ -9,8 +9,8 @@ def run(ctx, params, refs):
     negative_prompt = params.get("negative_prompt", "")
     ref_images = refs.get("images", [])
     ref_videos = refs.get("videos", [])
-    width = params.get('width', 1024)
-    height = params.get('height', 1536)
+    width = params.get('width', 736)
+    height = params.get('height', 1280)
     seed = params.get('seed', 42)
     steps = params.get('steps', 20)
     cfg = params.get('cfg', 1)
@@ -43,27 +43,6 @@ def run(ctx, params, refs):
         n11 = ctx.call_node(
             'LoadImage',
             image=img_0,
-        )
-
-    n18 = None
-    if img_7 is not None:
-        n18 = ctx.call_node(
-            'LoadImage',
-            image=img_7,
-        )
-
-    n19 = None
-    if img_8 is not None:
-        n19 = ctx.call_node(
-            'LoadImage',
-            image=img_8,
-        )
-
-    n20 = None
-    if img_9 is not None:
-        n20 = ctx.call_node(
-            'LoadImage',
-            image=img_9,
         )
 
     n12 = None
@@ -108,6 +87,27 @@ def run(ctx, params, refs):
             image=img_6,
         )
 
+    n18 = None
+    if img_7 is not None:
+        n18 = ctx.call_node(
+            'LoadImage',
+            image=img_7,
+        )
+
+    n19 = None
+    if img_8 is not None:
+        n19 = ctx.call_node(
+            'LoadImage',
+            image=img_8,
+        )
+
+    n20 = None
+    if img_9 is not None:
+        n20 = ctx.call_node(
+            'LoadImage',
+            image=img_9,
+        )
+
     args = {
         'prompt': prompt,
         'negative_prompt': negative_prompt,
@@ -116,12 +116,6 @@ def run(ctx, params, refs):
     }
     if n11 is not None:
         args['images.image_1'] = n11[0]
-    if n18 is not None:
-        args['images.image_8'] = n18[0]
-    if n19 is not None:
-        args['images.image_9'] = n19[0]
-    if n20 is not None:
-        args['images.image_10'] = n20[0]
     if n12 is not None:
         args['images.image_2'] = n12[0]
     if n13 is not None:
@@ -134,6 +128,12 @@ def run(ctx, params, refs):
         args['images.image_6'] = n16[0]
     if n17 is not None:
         args['images.image_7'] = n17[0]
+    if n18 is not None:
+        args['images.image_8'] = n18[0]
+    if n19 is not None:
+        args['images.image_9'] = n19[0]
+    if n20 is not None:
+        args['images.image_10'] = n20[0]
     n4 = ctx.call_node('TextEncodeQwenImage21', **args)
     n5 = ctx.call_node(
         'EmptyLatentImage',

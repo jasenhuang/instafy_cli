@@ -39,11 +39,11 @@ class TaskFixture(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         self.base = Path(self.temp.name)
         self.cfg = json.loads((BASE / 'sources.json').read_text())
-        self.catalog = json.loads((BASE / 'task_catalog.json').read_text())
+        self.scripts = json.loads((BASE / 'script_catalog.json').read_text())
         self.workflow = 'pony/pony_t2i.json'
-        self.bundle = json.loads((BASE / 'workflows' / self.workflow).read_text())
+        self.spec = self.scripts['workflows'][self.workflow]
         self.cache = self.base / 'cache'
-        for index, name in enumerate(self.bundle['models']):
+        for index, name in enumerate(self.spec['models']):
             data = ('model-' + str(index)).encode()
             self.cfg['models'][name]['bytes'] = len(data)
             self.cfg['models'][name]['sha256'] = hashlib.sha256(data).hexdigest()
@@ -51,40 +51,25 @@ class TaskFixture(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
 
-    def pack(self, task_id='task-1', **changes):
-        workflow = changes.get('workflow', self.workflow)
-        bundle = json.loads((BASE / 'workflows' / workflow).read_text())
-        raw_refs = changes.get('references', {})
-        norm_refs = {'images': [], 'videos': []}
-        media = {}
-        for kind in ('images', 'videos'):
-            for idx, name in enumerate(raw_refs.get(kind, []), 1):
-                src = self.base / name
-                member = f'inputs/{kind}/{idx:02d}{src.suffix.lower()}'
-                media[member] = src.read_bytes()
-                norm_refs[kind].append(member)
+    def pack_graph_for_rejection(self, task_id='graph-1'):
         task = {
             'schema_version': 1,
             'id': task_id,
-            'workflow': workflow,
-            'prompt': changes.get('prompt', 'A paper crane on a wooden desk.'),
-            'negative_prompt': changes.get('negative_prompt', 'blur'),
-            'params': changes.get('params', {'seed': 42}),
-            'references': norm_refs,
+            'workflow': self.workflow,
+            'prompt': 'A paper crane.',
+            'negative_prompt': 'blur',
+            'params': {'seed': 42},
+            'references': {'images': [], 'videos': []},
         }
         sources = {
             'core': {k: self.cfg['core'][k] for k in ('git', 'commit', 'tag') if k in self.cfg['core']},
-            'plugins': {
-                n: {k: self.cfg['plugins'][n][k] for k in ('git', 'ref', 'sparse', 'requirements_subdir') if k in self.cfg['plugins'][n]}
-                for n in bundle['nodes']
-            },
-            'models': {n: {'bytes': self.cfg['models'][n]['bytes'], 'sha256': self.cfg['models'][n]['sha256']} for n in bundle['models']},
+            'plugins': {},
+            'models': {n: {'bytes': self.cfg['models'][n]['bytes'], 'sha256': self.cfg['models'][n]['sha256']} for n in self.spec['models']},
         }
         payloads = {
             'task.json': packages.json_bytes(task),
-            'graph.json': packages.json_bytes(bundle['graph']),
+            'graph.json': packages.json_bytes({}),
             'sources.json': packages.json_bytes(sources),
-            **media,
         }
         manifest = {
             'schema_version': 1,
@@ -99,8 +84,7 @@ class TaskFixture(unittest.TestCase):
 
     def pack_script(self, task_id='script-1', **changes):
         workflow = changes.get('workflow', self.workflow)
-        scripts = json.loads((BASE / 'script_catalog.json').read_text())
-        spec = scripts['workflows'][workflow]
+        spec = self.scripts['workflows'][workflow]
         raw_refs = changes.get('references', {})
         norm_refs = {'images': [], 'videos': []}
         media = {}
@@ -153,7 +137,7 @@ class LoaderSecurityTests(TaskFixture):
             packages.load_package(bad, self.base / 'extract')
         self.assertFalse((self.base / 'extract').exists())
 
-        archive = self.pack()
+        archive = self.pack_script()
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', UserWarning)
             with zipfile.ZipFile(archive, 'a') as z:
@@ -161,11 +145,11 @@ class LoaderSecurityTests(TaskFixture):
         with self.assertRaisesRegex(ValueError, 'Duplicate'):
             packages.load_package(archive)
 
-        archive2 = self.pack('task-2')
+        archive2 = self.pack_script('task-2')
         changed = self.base / 'changed.zip'
         with zipfile.ZipFile(archive2) as z:
             content = {n: z.read(n) for n in z.namelist()}
-        content['graph.json'] = b'{}'
+        content['sources.json'] = b'{}'
         with zipfile.ZipFile(changed, 'w') as z:
             for n, v in content.items():
                 z.writestr(n, v)
@@ -196,8 +180,13 @@ class RuntimeTests(TaskFixture):
         with patch.object(Path, 'is_mount', return_value=True), patch.object(Path, 'is_dir', return_value=True):
             runtime.require_drive()
 
+    def test_preflight_rejects_non_script_package(self):
+        graph_pkg = self.pack_graph_for_rejection()
+        with self.assertRaisesRegex(ValueError, 'only supports script'):
+            runtime.preflight([graph_pkg], self.cache, self.base / 'stage', self.base / 'ready.json')
+
     def test_cpu_preflight_checks_shared_models_once_then_stages(self):
-        archives = [self.pack('one'), self.pack('two')]
+        archives = [self.pack_script('one'), self.pack_script('two')]
         stage = self.base / 'stage'
         report = self.base / 'ready.json'
         with patch.object(runtime, 'file_ok', wraps=runtime.file_ok) as check, patch.object(
@@ -212,8 +201,8 @@ class RuntimeTests(TaskFixture):
             self.assertEqual(runtime.digest(Path(row['path'])), row['sha256'])
 
     def test_bad_cache_and_bad_video_fail_before_staging(self):
-        archive = self.pack()
-        (self.cache / self.bundle['models'][0]).write_bytes(b'bad')
+        archive = self.pack_script()
+        (self.cache / self.spec['models'][0]).write_bytes(b'bad')
         with self.assertRaisesRegex(ValueError, 'invalid Drive model'):
             runtime.preflight([archive], self.cache, self.base / 'stage', self.base / 'report.json')
         self.assertFalse((self.base / 'stage').exists())
@@ -231,7 +220,7 @@ class RuntimeTests(TaskFixture):
         package = {'task': {'references': {'images': ['valid.png'], 'videos': []}}}
         runtime.check_media(package, self.base)
         (self.base / 'bad.png').write_bytes(b'invalid image')
-        archive = self.pack(
+        archive = self.pack_script(
             workflow='pi-H3/pi_h3_i2v.json',
             negative_prompt='',
             params={},
@@ -267,68 +256,18 @@ class RuntimeTests(TaskFixture):
         runtime.check_media({'task': {'references': {'images': [], 'videos': ['valid.mp4']}}}, self.base)
 
     def run_fake_batch(self, first_error=None):
-        archives = [self.pack('one'), self.pack('two')]
+        archives = [self.pack_script('one'), self.pack_script('two')]
         ready = self.base / 'ready.json'
         with redirect_stdout(io.StringIO()):
             runtime.preflight(archives, self.cache, self.base / 'stage', ready)
         root = self.base / 'comfy'
         output = self.base / 'outputs'
-        log = self.base / 'comfy.log'
-        log.write_text('log')
-
-        def git(destination, spec):
-            destination.mkdir(parents=True, exist_ok=True)
-
-        @contextmanager
-        def server(root, port):
-            yield 'http://localhost', self.catalog['nodes'], str(log), object()
-
-        calls = []
-
-        def execute(root, endpoint, graph, prefix, timeout, logfile, proc):
-            calls.append(prefix)
-            if first_error and len(calls) == 1:
-                raise first_error
-            dest = root / 'output' / prefix
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest = dest.with_suffix('.png')
-            dest.write_bytes(b'image')
-            return {'prompt_id': 'prompt-' + str(len(calls)), 'files': [dest], 'history': {}}
-
-        with patch.object(runtime, 'confirm_gpu'), patch.object(
-            runtime, 'git_install', side_effect=git
-        ), patch.object(runtime, 'install_deps'), patch.object(
-            runtime, 'comfy_server', side_effect=server
-        ) as start, patch.object(
-            runtime, 'execute_graph', side_effect=execute
-        ), redirect_stdout(
-            io.StringIO()
-        ):
-            result = runtime.run_batch(ready, root, output, 'run-test')
-            self.assertEqual(start.call_count, 1)
-        return result, calls
-
-    def _fake_script_task(self, root, output_dir, prefix, timeout, log_path):
-        def run(runtime_dir, root_arg, package, directory, stage_dir, prefix_arg, timeout_arg, log_arg):
-            stage_dir = Path(stage_dir)
-            stage_dir.mkdir(parents=True, exist_ok=True)
-            dest = stage_dir / 'result.png'
-            dest.write_bytes(b'script-image')
-            Path(log_arg).write_text('script ran ' + package['task']['id'] + '\n')
-            return {'files': [dest]}
-        return run
-
-    def test_script_only_batch_does_not_start_comfyui_server(self):
-        archives = [self.pack_script('s-one'), self.pack_script('s-two')]
-        ready = self.base / 'ready-script.json'
-        with redirect_stdout(io.StringIO()):
-            runtime.preflight(archives, self.cache, self.base / 'stage-script', ready)
-        root = self.base / 'comfy-script'
-        output = self.base / 'outputs-script'
         calls = []
 
         def fake_run(runtime_dir, root_arg, package, directory, stage_dir, prefix, timeout, log_path):
             calls.append(package['task']['id'])
+            if first_error and len(calls) == 1:
+                raise first_error
             stage_dir = Path(stage_dir)
             stage_dir.mkdir(parents=True, exist_ok=True)
             dest = stage_dir / 'result.png'
@@ -338,87 +277,28 @@ class RuntimeTests(TaskFixture):
 
         with patch.object(runtime, 'confirm_gpu'), patch.object(runtime, 'git_install'), patch.object(
             runtime, 'install_deps'
-        ), patch.object(runtime, 'comfy_server') as start, patch.object(
-            runtime, 'run_script_task', side_effect=fake_run
-        ), redirect_stdout(io.StringIO()):
+        ), patch.object(runtime, 'run_script_task', side_effect=fake_run), redirect_stdout(io.StringIO()):
             result = runtime.run_batch(ready, root, output, 'run-script')
-            start.assert_not_called()
-        self.assertEqual(calls, ['s-one', 's-two'])
+        return result, calls, output
+
+    def test_script_batch_exports_outputs_and_logs(self):
+        result, calls, output = self.run_fake_batch()
+        self.assertEqual(calls, ['one', 'two'])
         self.assertEqual([t['status'] for t in result['tasks']], ['success', 'success'])
         self.assertEqual([t['mode'] for t in result['tasks']], ['script', 'script'])
         self.assertTrue((output / 'batch-run-script.log').is_file())
-        self.assertIn('script log s-one', (output / 'batch-run-script.log').read_text())
-        self.assertEqual(runtime.digest(Path(result['tasks'][0]['files'][0]['path'])),
-                         result['tasks'][0]['files'][0]['sha256'])
-
-    def test_mixed_batch_starts_server_once_for_graph_task(self):
-        archives = [self.pack_script('mix-script'), self.pack('mix-graph')]
-        ready = self.base / 'ready-mix.json'
-        with redirect_stdout(io.StringIO()):
-            runtime.preflight(archives, self.cache, self.base / 'stage-mix', ready)
-        root = self.base / 'comfy-mix'
-        output = self.base / 'outputs-mix'
-        log = self.base / 'comfy-mix.log'
-        log.write_text('server log\n')
-
-        def git(destination, spec):
-            destination.mkdir(parents=True, exist_ok=True)
-
-        @contextmanager
-        def server(root, port):
-            yield 'http://localhost', self.catalog['nodes'], str(log), object()
-
-        graph_calls = []
-
-        def execute(root, endpoint, graph, prefix, timeout, logfile, proc):
-            graph_calls.append(prefix)
-            dest = root / 'output' / prefix
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest = dest.with_suffix('.png')
-            dest.write_bytes(b'graph-image')
-            return {'prompt_id': 'prompt-1', 'files': [dest], 'history': {}}
-
-        def fake_run(runtime_dir, root_arg, package, directory, stage_dir, prefix, timeout, log_path):
-            stage_dir = Path(stage_dir)
-            stage_dir.mkdir(parents=True, exist_ok=True)
-            dest = stage_dir / 'result.png'
-            dest.write_bytes(b'script-image')
-            Path(log_path).write_text('script log\n')
-            return {'files': [dest]}
-
-        with patch.object(runtime, 'confirm_gpu'), patch.object(
-            runtime, 'git_install', side_effect=git
-        ), patch.object(runtime, 'install_deps'), patch.object(
-            runtime, 'comfy_server', side_effect=server
-        ) as start, patch.object(
-            runtime, 'execute_graph', side_effect=execute
-        ), patch.object(
-            runtime, 'run_script_task', side_effect=fake_run
-        ), redirect_stdout(io.StringIO()):
-            result = runtime.run_batch(ready, root, output, 'run-mix')
-            self.assertEqual(start.call_count, 1)
-        self.assertEqual(len(graph_calls), 1)
-        self.assertEqual([t['status'] for t in result['tasks']], ['success', 'success'])
-        self.assertEqual([t['mode'] for t in result['tasks']], ['script', 'graph'])
-        batch_log = (output / 'batch-run-mix.log').read_text()
-        self.assertIn('server log', batch_log)
-        self.assertIn('script log', batch_log)
-
-    def test_batch_reuses_server_and_exports_outputs(self):
-        result, calls = self.run_fake_batch()
-        self.assertEqual(len(calls), 2)
-        self.assertEqual([t['status'] for t in result['tasks']], ['success', 'success'])
+        self.assertIn('script log one', (output / 'batch-run-script.log').read_text())
         for task in result['tasks']:
             self.assertTrue(Path(task['metadata']).is_file())
             self.assertEqual(runtime.digest(Path(task['files'][0]['path'])), task['files'][0]['sha256'])
 
     def test_failure_continues_but_timeout_stops_queue(self):
-        result, _ = self.run_fake_batch(RuntimeError('sample failed'))
+        result, _, _ = self.run_fake_batch(RuntimeError('sample failed'))
         self.assertEqual([t['status'] for t in result['tasks']], ['failed', 'success'])
         with tempfile.TemporaryDirectory() as temp:
             old = self.base
             self.base = Path(temp)
-            result, calls = self.run_fake_batch(TimeoutError('sample timed out'))
+            result, calls, _ = self.run_fake_batch(TimeoutError('sample timed out'))
             self.base = old
         self.assertEqual(len(calls), 1)
         self.assertEqual(result['skipped'], ['two'])
@@ -461,24 +341,232 @@ class ScriptGeneratedTests(unittest.TestCase):
 
             params = {'prompt': 'hello', 'negative_prompt': 'bad', 'width': 512,
                       'height': 768, 'seed': 7, 'steps': 4, 'cfg': 1}
+            # The current template exposes exactly one optional image slot; extra refs are not used.
             for refs in ([str(input_image)], [str(input_image), str(input_image)]):
                 ctx = FakeContext()
                 files = module.run(ctx, params, {'images': refs, 'videos': []})
                 self.assertEqual([p.name for p in files], ['result.png'])
                 (output / 'result.png').unlink()
                 load_calls = [c for c in ctx.calls if c[0] == 'LoadImage']
-                self.assertEqual(len(load_calls), len(refs))
+                self.assertEqual(len(load_calls), 1)
                 encode = next(inp for cls, inp in ctx.calls if cls == 'TextEncodeQwenImage21')
                 self.assertEqual(encode['prompt'], 'hello')
                 self.assertEqual(encode['negative_prompt'], 'bad')
                 self.assertIn('images.image_1', encode)
-                self.assertEqual('images.image_2' in encode, len(refs) == 2)
+                self.assertNotIn('images.image_2', encode)
                 latent = next(inp for cls, inp in ctx.calls if cls == 'EmptyLatentImage')
                 self.assertEqual((latent['width'], latent['height']), (512, 768))
                 sampler = next(inp for cls, inp in ctx.calls if cls == 'KSampler')
                 self.assertEqual(sampler['seed'], 7)
                 staged = root / 'input' / load_calls[0][1]['image']
                 self.assertEqual(staged.read_bytes(), b'img')
+
+    def test_singularity_aio_script_defaults_640x1152_and_disables_refine_tiling(self):
+        import workflow_runner as wr
+        module_path = BASE / 'workflows' / 'minimax_h3' / 'minimax_h3_singularity_aio.py'
+        spec = importlib.util.spec_from_file_location('singularity_aio', module_path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / 'comfy'
+            output = base / 'stage'
+            input_image = base / 'char.png'
+            input_image.write_bytes(PNG)
+            input_video = base / 'source.mp4'
+            input_video.write_bytes(b'fake-mp4')
+
+            class FakeContext(wr.ScriptContext):
+                def __init__(self):
+                    super().__init__(
+                        root, base, output, 'novel_colab/aio-1/run/result',
+                        module.NAME, {'id': 'aio-1'},
+                    )
+                    self.calls = []
+
+                def prepare_comfy(self):
+                    return self
+
+                def call_node(self, class_type, **inputs):
+                    self.calls.append((class_type, inputs))
+                    if class_type == 'MiniMaxH3Director':
+                        return ('imgs', 'audio', 24.27, 1040, None, 'Director OK', None, None)
+                    if class_type == 'ComfyMathExpression':
+                        return (inputs['values.a'] * 2.0, 48, True)
+                    if class_type == 'SaveVideo':
+                        output.mkdir(parents=True, exist_ok=True)
+                        (output / 'result.mp4').write_bytes(b'mp4')
+                        return ({},)
+                    return tuple(f'{class_type}:{i}' for i in range(4))
+
+            fake_meta = {'width': 480, 'height': 864, 'fps': 24.273, 'duration': 42.846, 'frame_count': 1040}
+            ctx = FakeContext()
+            with patch.object(module, 'probe_video_meta', return_value=fake_meta), redirect_stdout(io.StringIO()):
+                files = module.run(
+                    ctx,
+                    {'prompt': 'Replace person in <Video 1> with <Picture 1>.', 'negative_prompt': ''},
+                    {'images': [str(input_image)], 'videos': [str(input_video)]},
+                )
+            self.assertEqual([p.name for p in files], ['result.mp4'])
+            by_type = {}
+            for cls, inp in ctx.calls:
+                by_type.setdefault(cls, []).append(inp)
+
+            # First pass: 640x1152, 8 steps, 4 balanced 260f segments
+            director = by_type['MiniMaxH3Director'][0]
+            self.assertEqual((director['width'], director['height'], director['ref_max_size']), (640, 1152, 1152))
+            self.assertEqual(director['steps'], 8)
+            self.assertEqual(director['total_frames'], 1040)
+            self.assertEqual(director['frame_rate'], 24.273)
+            td = json.loads(director['timeline_data'])
+            self.assertEqual((td['width'], td['height'], td['refMaxSize']), (640, 1152, 1152))
+            self.assertEqual(td['video']['videoFile'], 'novel_script/aio-1/videos/01.mp4')
+            self.assertEqual(td['global']['refs'][0]['imageFile'], 'novel_script/aio-1/images/01.png')
+            self.assertEqual([s['length'] for s in td['segments']], [260, 260, 260, 260])
+
+            # Second pass Refine: enable_tiling=False, enable_latent_chunking=True
+            refine = by_type['MiniMaxH3DirectorRefine'][0]
+            self.assertIs(refine['enable_tiling'], False)
+            self.assertIs(refine['enable_latent_chunking'], True)
+            self.assertEqual(refine['mode'], 'upscale')
+            self.assertEqual(refine['upscale_method'], 'h3_latent')
+            self.assertEqual(refine['megapixels'], 1.4)
+
+            # Sol-Attn applied to both first-pass and refine models (no KJNodes SageAttention)
+            self.assertNotIn('PathchSageAttentionKJ', by_type)
+            self.assertNotIn('MiniMaxH3MemoryEfficientSageAttentionPatch', by_type)
+            sol_calls = by_type['BlockSparseAttention']
+            self.assertEqual(len(sol_calls), 2)
+            for sc in sol_calls:
+                self.assertEqual(sc['selection'], 'sol-attn')
+                self.assertEqual(sc['selection.tau'], 1.3)
+                self.assertEqual(sc['start_percent'], 0.2)
+                self.assertEqual(sc['sink_conditioning'], 'exact_kv_and_rows')
+
+            # RIFE 2x + CreateVideo
+            self.assertEqual(by_type['FrameInterpolationModelLoader'][0]['model_name'], 'rife_v4.26.safetensors')
+            self.assertEqual(by_type['FrameInterpolate'][0]['multiplier'], 2)
+            self.assertEqual(by_type['ComfyMathExpression'][0]['expression'], 'a * 2')
+            self.assertAlmostEqual(by_type['CreateVideo'][0]['fps'], 48.54)
+
+    def test_singularity_ic_script_uses_ref2va_ic_and_chunks_long_video(self):
+        import workflow_runner as wr
+
+        mod = wr.load_script(BASE, 'workflows/minimax_h3/minimax_h3_singularity_ic.py')
+
+        # Target resolution helper
+        self.assertEqual(mod.compute_ic_target_size(640, 1152, megapixels=2.07), (1088, 1920))
+        self.assertEqual(mod.compute_ic_target_size(640, 1152, megapixels=3.68), (1440, 2560))
+        self.assertEqual(mod.compute_ic_target_size(640, 1152, refine_width=1440, refine_height=2560), (1440, 2560))
+
+        # Chunk planning helper (short, exact 124, long 250)
+        self.assertEqual(mod.plan_ic_chunks(80), [(0, 80, 90, 0)])
+        self.assertEqual(mod.plan_ic_chunks(124), [(0, 124, 124, 0)])
+        chunks_250 = mod.plan_ic_chunks(250, max_chunk_frames=124, overlap=5)
+        self.assertEqual(len(chunks_250), 3)
+        self.assertEqual(chunks_250[0][0], 0)
+        self.assertEqual(chunks_250[-1][1], 250)
+        for start, end, aligned, ov in chunks_250:
+            self.assertEqual((aligned - 5) % 17, 0)
+            self.assertGreaterEqual(aligned, end - start)
+        stitched = mod._stitch_chunks([(list(range(s, e)), ov) for s, e, _, ov in chunks_250])
+        self.assertEqual(len(stitched), 250)
+
+        # Full mocked run on a 200-frame video (2 IC chunks)
+        calls = []
+
+        class FakeFrames(list):
+            def __init__(self, items, h=1152, w=640):
+                super().__init__(items)
+                self._h = h
+                self._w = w
+
+            @property
+            def shape(self):
+                return (len(self), self._h, self._w, 3)
+
+            def __getitem__(self, key):
+                res = super().__getitem__(key)
+                if isinstance(key, slice):
+                    return FakeFrames(res, self._h, self._w)
+                return res
+
+        class FakeCtx:
+            def __init__(self):
+                self.prefix = 'novel_colab/ic-test'
+                self._current_node_id = None
+
+            def prepare_comfy(self):
+                return self
+
+            def stage_input(self, path, kind, idx):
+                return f'novel_script/ic-test/{kind}/{idx + 1:02d}{Path(path).suffix}'
+
+            def call_node(self, class_type, **kwargs):
+                calls.append((class_type, kwargs))
+                if class_type == 'MiniMaxH3Director':
+                    return (FakeFrames([f'f{i}' for i in range(200)]), 'audio', 24.0, 200, None, 'director-ok', None, None)
+                if class_type == 'MiniMaxH3ReferenceToVideo':
+                    return ('ic_cond', 'ic_ref_latent')
+                if class_type == 'VAEDecode':
+                    # Return same frame count as aligned length fed into ReferenceToVideo
+                    last_len = [k['length'] for t, k in calls if t == 'MiniMaxH3ReferenceToVideo'][-1]
+                    return (FakeFrames([f'hi{i}' for i in range(last_len)], 1920, 1088),)
+                if class_type == 'ComfyMathExpression':
+                    return (kwargs['values.a'] * 2,)
+                return (f'{class_type}_out',)
+
+            def collect_outputs(self):
+                return [Path('/tmp/out_ic.mp4')]
+
+        fake_meta = {'width': 720, 'height': 1280, 'fps': 24.0, 'duration': 8.33, 'frame_count': 200}
+        with patch.object(mod, 'probe_video_meta', return_value=fake_meta):
+            out = mod.run(
+                FakeCtx(),
+                {'prompt': 'Swap person cleanly.'},
+                {'images': ['/fake/ref.png'], 'videos': ['/fake/src.mp4']},
+            )
+        self.assertEqual(out, [Path('/tmp/out_ic.mp4')])
+
+        by_type = {}
+        for ctype, kw in calls:
+            by_type.setdefault(ctype, []).append(kw)
+
+        # No v1 DirectorRefine and no FL2VA anywhere
+        self.assertNotIn('MiniMaxH3DirectorRefine', by_type)
+        director = by_type['MiniMaxH3Director'][0]
+        self.assertNotIn('refine', director)
+        self.assertEqual(director['width'], 640)
+        self.assertEqual(director['height'], 1152)
+
+        unets = [u['unet_name'] for u in by_type['UNETLoader']]
+        self.assertEqual(unets, [
+            'Minimax-h3_SingularityV3_x_10ErosMaxRaw_ref2va_TurboFusion8s_pruned_int8_convrot.safetensors',
+            'minimax_h3_ref2va_pruned_int8_convrot.safetensors',
+        ])
+
+        # Stage 2 LoRAs loaded in exact official order: HyperFlow -> LMS Sharp -> IC LoRA
+        loras = [l['lora_name'] for l in by_type['LoraLoaderModelOnly']]
+        self.assertEqual(loras[-3:], [
+            'minimax_h3_hyperflow_8step_v1.0_comfyui_bf16.safetensors',
+            'minimax_h3_lms_v1.0_r64.safetensors',
+            'minimax_h3_open_regenerate_2k_ic_comfy_bf16.safetensors',
+        ])
+
+        # Sol-Attn applied to both Stage 1 (0.2) and Stage 2 IC (0.0)
+        sol_calls = by_type['BlockSparseAttention']
+        self.assertEqual(len(sol_calls), 2)
+        self.assertEqual(sol_calls[0]['start_percent'], 0.2)
+        self.assertEqual(sol_calls[1]['start_percent'], 0.0)
+
+        # IC ran 2 chunks at 1088x1920 with aligned 17k+5 lengths (124 + 90) and stitched back to exact 200 frames
+        refs = by_type['MiniMaxH3ReferenceToVideo']
+        self.assertEqual(len(refs), 2)
+        self.assertEqual([(r['width'], r['height'], r['length']) for r in refs], [(1088, 1920, 124), (1088, 1920, 90)])
+        self.assertEqual(by_type['OpenH3ICSigmas'][0]['sampler'], 'up3')
+        self.assertEqual(by_type['LatentUpscaleModelLoader'][0]['model_name'], 'minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors')
+        self.assertEqual(len(by_type['FrameInterpolate'][0]['images']), 200)
+        self.assertAlmostEqual(by_type['CreateVideo'][0]['fps'], 48.0)
 
 
 class ScriptRunnerTests(unittest.TestCase):
@@ -523,6 +611,79 @@ class ScriptRunnerTests(unittest.TestCase):
             bad = subprocess.run(argv, capture_output=True, text=True)
             self.assertNotEqual(bad.returncode, 0)
             self.assertIn('checksum mismatch', bad.stderr)
+
+    def test_script_context_awaits_async_init_and_dispatches_v3_nodes(self):
+        import types
+        import workflow_runner as wr
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+
+            class FakeHiddenEnum:
+                def __init__(self, name):
+                    self.name = name
+
+            class FakeHidden:
+                unique_id = FakeHiddenEnum('unique_id')
+                prompt = FakeHiddenEnum('prompt')
+                extra_pnginfo = FakeHiddenEnum('extra_pnginfo')
+                dynprompt = FakeHiddenEnum('dynprompt')
+
+            class FakeNodeOutput:
+                def __init__(self, *args):
+                    self.args = args
+
+            class FakeV3Node:
+                FUNCTION = 'execute'
+                INPUT_IS_LIST = False
+                hidden = None
+
+                @classmethod
+                def INPUT_TYPES(cls):
+                    return {'required': {'selection': ['COMFY_DYNAMICCOMBO_V3']}, 'hidden': {'extra_pnginfo': 'EXTRA_PNGINFO'}}
+
+                @classmethod
+                def PREPARE_CLASS_CLONE(cls, v3_data):
+                    assert 'hidden_inputs' in v3_data
+                    clone = type('ClonedV3', (cls,), {})
+                    clone.hidden = types.SimpleNamespace(extra_pnginfo=v3_data['hidden_inputs'].get(FakeHidden.extra_pnginfo))
+                    return clone
+
+                @classmethod
+                def execute(cls, selection):
+                    assert cls.hidden.extra_pnginfo == {}
+                    return FakeNodeOutput(f"{selection['selection']}:{selection['tau']}")
+
+            fake_io = types.SimpleNamespace(Hidden=FakeHidden)
+
+            def fake_finalized(valid_inputs, live_inputs):
+                return valid_inputs, valid_inputs.get('hidden'), {'dynamic_paths': {'selection': 'selection.selection', 'selection.tau': 'selection.tau'}}
+
+            def fake_nested(values, v3_data, input_is_list=False):
+                return {'selection': {'selection': values['selection'], 'tau': values['selection.tau']}}
+
+            fake_priv_io = types.SimpleNamespace(
+                get_finalized_class_inputs=fake_finalized,
+                build_nested_inputs=fake_nested,
+            )
+            fake_latest = types.SimpleNamespace(_io=fake_priv_io, io=fake_io)
+            fake_api = types.SimpleNamespace(latest=fake_latest)
+
+            fake_nodes = types.SimpleNamespace(NODE_CLASS_MAPPINGS={})
+            init_called = []
+
+            async def async_init(init_custom_nodes=True, init_api_nodes=True):
+                init_called.append((init_custom_nodes, init_api_nodes))
+                fake_nodes.NODE_CLASS_MAPPINGS['BlockSparseAttention'] = FakeV3Node
+
+            fake_nodes.init_extra_nodes = async_init
+
+            ctx = wr.ScriptContext(base, base, base / 'out', 'prefix', 'test', {'id': 't1'})
+            ctx._nodes = fake_nodes
+            with patch.dict(sys.modules, {'comfy_api': fake_api, 'comfy_api.latest': fake_latest}):
+                res = ctx.call_node('BlockSparseAttention', selection='sol-attn', **{'selection.tau': 1.3})
+            self.assertEqual(init_called, [(True, True)])
+            self.assertEqual(res, ('sol-attn:1.3',))
 
 
 if __name__ == '__main__':

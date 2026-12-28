@@ -89,7 +89,7 @@ def run(ctx, params, refs):
     )
     n261_7 = ctx.call_node(
         'VAELoader',
-        vae_name='Wan2_1_VAE_bf16.safetensors',
+        vae_name='wan_2.1_vae.safetensors',
     )
     n189 = None
     if img_0 is not None:

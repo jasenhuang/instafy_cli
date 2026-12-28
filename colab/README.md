@@ -1,6 +1,6 @@
-# novel 工作流的 Colab Task 入口
+# Colab Script Task 入口
 
-17 条工作流统一采用 **Task 模式**（本地 TS 打包 → CPU 校验 Drive 缓存 → GPU 批处理 → 收回结果），由 `instafy colab` 驱动。Colab 工作流统一放在 `workflows/`：每条工作流按相对路径分组，同一目录下同时保存 graph 模板 `.json` 和显式 script 实现 `.py`；公共运行时代码放在 `runtime/`，静态配置放在 `colab/`。本地 CLI 与构建逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（项目根目录的 `instafy_cli/workflows/` 是本地 `instafy` CLI 从 novel 同步的缓存，与 Colab 的 `colab/workflows/` 分开。）
+19 条工作流统一采用 **纯 `script` Task 模式**（本地 TS 打包 → CPU 校验 Drive 缓存 → GPU 批处理直接运行显式 Python 工作流脚本 → 收回结果），由 `instafy colab` 驱动，不启动 ComfyUI HTTP 服务。Colab 工作流脚本统一放在 `workflows/`（`.py`）；公共运行时代码放在 `runtime/`，静态配置放在 `colab/`（`script_catalog.json`、`sources.json`）。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（普通 ComfyUI 机器的 graph 工作流与离线打包请用 `instafy image/video/run/pack`。）
 
 **已生成模板不等于已在 Colab 全部跑通。** 17 条工作流中，Pony 已在 Colab T4 上完成安装和出图验证，其它工作流尚未进行 GPU 推理验证。没有自动替换找不到的模型，也没有删除原工作流中的附加 LoRA（pi-H3 的明确迁移差异除外）。
 
@@ -26,39 +26,26 @@
 instafy colab describe pony/pony_t2i.json
 ```
 
-### 双执行模式：graph 与 script 共存
+### 纯 `script` 执行模式
 
-同一份任务包格式和同一条执行流程同时支持两种后端：
+Colab 任务包固定采用 `execution: "script"`，不生成 `graph.json`：
 
-- **graph**（默认，旧包完全兼容）：打包 `graph.json`，Colab 启动一次 ComfyUI HTTP 服务并提交 API 图。现存 17 条工作流都可以继续用该模式。
-- **script**（17 条工作流均已生成 script 实现）：不生成 `graph.json`，打包时从 `script_catalog.json` 取脚本路径和 SHA-256，写入 `task.json` 的 `execution: "script"`、`script`、`script_sha256`；Colab 直接用子进程执行 `workflows/<分组>/<name>.py` 中的 `run(ctx, params, refs)`（上传后位于 `<namespace>/workflows/<分组>/<name>.py`），不启动 HTTP 服务。任务包内同样只有 `task.json`、`sources.json`、`manifest.json` 和 `inputs/`，不携带 Python 代码。17 条脚本全部是显式 Python 代码：每个节点按依赖顺序写成 `ctx.call_node(...)` 调用，参数/素材绑定时直接使用局部变量和条件分支（未提供的可选参考节点跳过对应输入）；`run()` 末尾通过 `ctx.collect_outputs()` 返回输出文件。`workflows/pony/pony_t2i.py` 为手写参考实现，其余 16 条由 `tools/generate_scripts.py` 从 `workflows/**/*.json` 生成显式调用代码。`script_catalog.json` 的 `script` 字段相对于 `colab/workflows/`，任务包 `task.json` 中的 `script` 写成上传后的运行时相对路径 `workflows/<分组>/<name>.py`。Colab 上传时只上传 `colab/workflows/` 下的 `.py` 并保留分组目录，graph JSON 模板不上传。
-
-```bash
-# 默认 graph 打包
-instafy colab pack task.json -o graph.zip
-# 显式 script 打包（任务 JSON 里写 "execution": "script" 也可以）
-instafy colab pack task.json -o script.zip --mode script
-# 同一个工作流两种模式可以在一个批次里顺序执行；全 script 批次不会启动 ComfyUI server
-instafy colab run graph.zip script.zip --gpu T4
-```
-
-CPU preflight、Drive 模型校验、任务 staging、GPU 批处理、失败/超时语义、结果下载与 `result.json`/批次报告结构对两种模式共用；批内混合时公共依赖只准备一次，graph 任务首次出现时才惰性启动 ComfyUI 服务。`script_catalog.json` 已为全部 17 条工作流登记脚本、参数 schema、素材上下限和模型/插件依赖；`tools/generate_scripts.py` 可从 `workflows/` 和 `task_catalog.json` 重新生成脚本与 catalog（Pony 手写脚本除外）。script 模式尚未在真实 Colab GPU 上验证，先用同一任务分别以两种模式打包做 A/B 对比。
-
-### 1. 在本地打包
+- 打包时从 `script_catalog.json` 读取对应脚本路径与 SHA-256，写入 `task.json` 的 `execution: "script"`、`script`、`script_sha256`；
+- 任务包内仅包含 `task.json`、`sources.json`、`manifest.json` 和 `inputs/`（不包含模型权重、Python 代码、API Key 或浏览器 Cookie）；
+- Colab GPU 端直接通过 `runtime/workflow_runner.py` 子进程执行 `<namespace>/workflows/<分组>/<name>.py` 中的 `run(ctx, params, refs)`，不启动 ComfyUI HTTP 服务。
 
 ```bash
-instafy colab pack instafy_cli/colab/examples/pony_01.json -o /tmp/pony-001.zip
-instafy colab pack instafy_cli/colab/examples/pony_02.json -o /tmp/pony-002.zip
+instafy colab pack task.json -o task.zip
+instafy colab run task.zip --gpu T4 --dry-run
+instafy colab run task.zip --gpu T4
+instafy colab sync                     # 校验 workflows/**/*.py 并刷新 script_catalog.json 哈希
 ```
 
-ZIP 内包含 `task.json`、冻结后的 `graph.json`、资源版本快照 `sources.json`、SHA-256 清单 `manifest.json` 以及（如有参考素材时）`inputs/` 中的规范化素材。**不包含模型权重、Python 代码、API Key 或浏览器 Cookie。**不会覆盖已存在的包文件；修改任务后请指定新的包文件名。
-
-任务包 ZIP 解压后的目录结构如下（示例见 [examples/pony_01.zip](examples/pony_01.zip) 及展开目录 [examples/pony_01/](examples/pony_01/)）：
+任务包 ZIP 解压后的目录结构如下：
 
 ```text
 <task>.zip
-├── task.json               # 规范化后的任务定义（schema_version、id、workflow、prompt、params、规范化后的 references）
-├── graph.json              # 填入提示词/参数/素材路径并剪掉未使用可选节点后的 ComfyUI API 图
+├── task.json               # 规范化任务定义（schema_version、id、workflow、execution="script"、script、script_sha256、prompt、params、references）
 ├── sources.json            # 本任务所需的资源快照（ComfyUI core commit、插件 commit、模型 bytes + sha256）
 ├── manifest.json           # 包内除自身外所有文件的 bytes 与 sha256 校验清单（schema_version=1）
 └── inputs/                 # 仅当任务包含参考素材时存在，按类型与序号重命名
@@ -189,8 +176,8 @@ Qwen VAE 在 `Comfy-Org/Qwen-Image-2.1` 找到了与 novel 完全一致的 SHA-2
 - `task_catalog.json`：17 个模板的统一参数映射、素材要求和脱敏节点 schema；运行时不依赖 novel 或 Instafy。
 - `script_catalog.json`：script 模式工作流注册表（脚本路径、SHA-256、参数 schema、模型/插件依赖）；已登记全部 17 条工作流。
 - `runtime/workflow_runner.py`：script 模式子进程入口，校验脚本 hash、加载并调用运行时目录下 `workflows/<分组>/<name>.py` 的 `run()`，提供 `ctx.call_node`、`ctx.stage_input`、`ctx.save_image`、`ctx.collect_outputs` 等辅助能力。
-- `workflows/**/*.py`：Colab 端直接调用固定版本 ComfyUI/插件的显式脚本实现（17 条工作流；`pony/pony_t2i.py` 为手写，其余由生成器生成显式节点调用代码）。
-- `tools/generate_scripts.py`：从 `workflows/**/*.json` 与 `task_catalog.json` 生成 16 条显式 script 工作流和 `script_catalog.json`（不覆盖手写脚本）。
+- `workflows/**/*.py`：Colab 端直接调用固定版本 ComfyUI/插件的显式脚本实现（17 条工作流，全部由生成器从同目录 `.json` 生成显式节点调用代码）。
+- `tools/generate_scripts.py`：从 `workflows/**/*.json` 与 `task_catalog.json` 生成全部 17 条显式 script 工作流和 `script_catalog.json`（`MANUAL` 集合内的脚本不覆盖，当前为空）。
 - 本地任务与构建 CLI 全部位于 `instafy_cli/src/`（`colab.ts`、`colab-package.ts`、`colab-zip.ts`、`colab-build.ts`），通过 `instafy colab <workflows|describe|pack|run|sync>` 调用。
 - 本地 TS 测试位于 `instafy_cli/tests/colab.test.ts`；Colab Python 运行时测试位于 `colab/tests/`（`test_colab_runtime.py` + `test_task_runtime.py`）。
 

@@ -1,5 +1,5 @@
 /**
- * Colab task packaging, CPU preflight, and GPU batch execution via `colab` CLI.
+ * Colab script-mode task packaging, CPU preflight, and GPU batch execution via `colab` CLI.
  * Pure TypeScript local orchestration; only Python files under colab/runtime and colab/workflows run on Colab.
  */
 import { spawnSync } from "node:child_process";
@@ -8,16 +8,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { syncColabAssets } from "./colab-build.js";
-import { loadConfig, resolveWorkflowsDir } from "./config.js";
 import {
   digestFile,
   loadScriptCatalog,
   packTask,
+  pathIn,
   verifyLocal,
   type ScriptCatalog,
   type SourcesConfig,
-  type TaskCatalog,
 } from "./colab-package.js";
 
 const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -47,8 +45,7 @@ export interface ExecuteOptions {
 export interface ExecuteDeps {
   colabDir?: string;
   colab?: ColabRunner;
-  catalog?: () => [SourcesConfig, TaskCatalog];
-  scripts?: () => ScriptCatalog;
+  catalog?: () => [SourcesConfig, ScriptCatalog];
 }
 
 export interface BatchResult {
@@ -65,34 +62,60 @@ export interface BatchResult {
   }>;
 }
 
-export function loadColabCatalog(colabDir = DEFAULT_COLAB_DIR): [SourcesConfig, TaskCatalog] {
+export function loadColabCatalog(colabDir = DEFAULT_COLAB_DIR): [SourcesConfig, ScriptCatalog] {
   const cfg: SourcesConfig = JSON.parse(fs.readFileSync(path.join(colabDir, "sources.json"), "utf8"));
-  const catalog: TaskCatalog = JSON.parse(fs.readFileSync(path.join(colabDir, "task_catalog.json"), "utf8"));
-  return [cfg, catalog];
+  const scripts = loadScriptCatalog(colabDir);
+  return [cfg, scripts];
 }
 
 export function describeColabWorkflow(workflow: string, colabDir = DEFAULT_COLAB_DIR): Record<string, unknown> {
-  const [, catalog] = loadColabCatalog(colabDir);
-  if (!(workflow in catalog.workflows)) throw new Error(`Unknown workflow: ${workflow}`);
-  const spec = catalog.workflows[workflow];
-  const scriptSpec = loadScriptCatalog(colabDir).workflows[workflow];
-  const references = {
-    images: { min: spec.minimum_references.images, max: spec.references.images.length },
-    videos: { min: spec.minimum_references.videos, max: spec.references.videos.length },
-  };
-  const params = Object.keys(spec.bindings)
-    .filter((k) => k !== "prompt" && k !== "negative_prompt")
-    .sort();
+  const [, scripts] = loadColabCatalog(colabDir);
+  const spec = scripts.workflows[workflow];
+  if (!spec) throw new Error(`Unknown workflow: ${workflow}`);
   return {
     workflow,
-    params,
-    negative_prompt: "negative_prompt" in spec.bindings,
-    references,
-    reference_note: null,
-    execution: "graph",
-    modes: scriptSpec ? ["graph", "script"] : ["graph"],
-    ...(scriptSpec ? { script: `workflows/${scriptSpec.script}` } : {}),
+    execution: "script",
+    script: `workflows/${spec.script}`,
+    params: Object.keys(spec.params).sort(),
+    negative_prompt: Boolean(spec.negative_prompt),
+    references: spec.references,
+    models: spec.models.length,
+    plugins: spec.plugins,
   };
+}
+
+/** Verify all script files registered in script_catalog.json and refresh their SHA-256 hashes. */
+export function syncColabScripts(colabDir = DEFAULT_COLAB_DIR): { workflows: number; updated: string[] } {
+  const [cfg, scripts] = loadColabCatalog(colabDir);
+  const workflowsRoot = path.join(colabDir, WORKFLOWS_DIR_NAME);
+  const updated: string[] = [];
+
+  for (const [name, spec] of Object.entries(scripts.workflows)) {
+    const scriptPath = pathIn(workflowsRoot, spec.script);
+    if (!fs.existsSync(scriptPath) || !fs.statSync(scriptPath).isFile()) {
+      throw new Error(`Missing workflow script for ${name}: ${spec.script}`);
+    }
+    for (const model of spec.models) {
+      if (!(model in cfg.models)) {
+        throw new Error(`Workflow ${name} references unknown model in sources.json: ${model}`);
+      }
+    }
+    for (const plugin of spec.plugins) {
+      if (!(plugin in cfg.plugins)) {
+        throw new Error(`Workflow ${name} references unknown plugin in sources.json: ${plugin}`);
+      }
+    }
+    const sha = digestFile(scriptPath);
+    if (spec.script_sha256 !== sha) {
+      spec.script_sha256 = sha;
+      updated.push(name);
+    }
+  }
+
+  if (updated.length > 0) {
+    fs.writeFileSync(path.join(colabDir, "script_catalog.json"), JSON.stringify(scripts, null, 2) + "\n");
+  }
+  return { workflows: Object.keys(scripts.workflows).length, updated };
 }
 
 export function defaultColabRunner(args: string[], code?: string, check = true): ColabCommandResult {
@@ -193,8 +216,7 @@ export function executePackages(
 ): BatchResult | undefined {
   const colabDir = deps.colabDir ?? DEFAULT_COLAB_DIR;
   const colab = deps.colab ?? defaultColabRunner;
-  const [cfg, catalog] = deps.catalog ? deps.catalog() : loadColabCatalog(colabDir);
-  const scripts = deps.scripts ? deps.scripts() : loadScriptCatalog(colabDir);
+  const [cfg, scripts] = deps.catalog ? deps.catalog() : loadColabCatalog(colabDir);
   const workflowsDir = path.join(colabDir, WORKFLOWS_DIR_NAME);
   const gpu = opts.gpu ?? "T4";
   const timeout = opts.timeout ?? 3600;
@@ -202,7 +224,7 @@ export function executePackages(
   if (!Number.isInteger(timeout) || timeout <= 0) throw new Error("timeout must be a positive integer");
 
   const resolvedPaths = packagePaths.map((p) => path.resolve(p));
-  const packages = resolvedPaths.map((p) => verifyLocal(p, workflowsDir, cfg, catalog, scripts, colabDir));
+  const packages = resolvedPaths.map((p) => verifyLocal(p, workflowsDir, cfg, scripts));
   const ids = packages.map((p) => p.task.id);
   const uniqueIds = new Set(ids.map((id) => id.toLowerCase()));
   if (ids.length === 0 || ids.length !== uniqueIds.size) {
@@ -377,34 +399,27 @@ export function executePackages(
   }
 }
 
-export const COLAB_HELP = `instafy colab — 打包任务并在 Colab 上执行（CPU 预检 + GPU 批处理）
+export const COLAB_HELP = `instafy colab — 打包 script 任务并在 Colab 上执行（CPU 预检 + GPU 批处理）
 
 用法:
-  instafy colab workflows                    列出所有可用 Colab 工作流模板
-  instafy colab describe <工作流>            查看模板支持的参数和参考素材数量
-  instafy colab pack <task.json> [-o <zip>] [--mode graph|script]  本地冻结并打包任务 ZIP
+  instafy colab workflows                    列出所有可用 Colab script 工作流
+  instafy colab describe <工作流>            查看工作流支持的参数和参考素材数量
+  instafy colab pack <task.json> [-o <zip>]  本地冻结并打包 script 任务 ZIP
   instafy colab run <zip...> [选项]          CPU 校验 Drive 缓存后申请 GPU 批量执行
-  instafy colab sync [选项]                  同步并校验 colab/workflows 与 task_catalog.json
+  instafy colab sync                         校验 colab/workflows/*.py 并刷新 script_catalog.json 哈希
 
 run 选项:
   --gpu <T4|L4|G4|A100|H100>   GPU 型号（默认 T4）
   --high-mem                   申请高内存 GPU 运行时
   --cpu-session <名称>         复用已有 CPU 会话（执行后不停止）
   -o, --output <目录>          本地结果收回目录（默认 colab/outputs）
-  --dry-run                    仅做本地完整性和模板复验，不连 Colab
+  --dry-run                    仅做本地完整性和脚本哈希复验，不连 Colab
   --timeout <秒>               单任务超时秒数（默认 3600）
-
-sync 选项（默认离线：基于现有 colab/workflows/ 与 workflows/ 绑定重建 task_catalog.json）:
-  --online                     在线连 ComfyUI 拉取原始画布与 /object_info 重建 workflows 与 catalog
-  --url <地址>                 ComfyUI 地址（传入后自动启用 --online，否则读 ~/.instafy.json）
-  --dir <相对目录>             ComfyUI user/default 下的画布目录（默认 workflows）
-  -h, --help                   显示帮助
 
 示例:
   instafy colab workflows
   instafy colab describe pony/pony_t2i.json
   instafy colab sync
-  instafy colab sync --online
   instafy colab pack my-task.json -o /tmp/task.zip
   instafy colab run /tmp/task.zip --gpu T4 --dry-run
   instafy colab run /tmp/task.zip --gpu T4
@@ -424,15 +439,11 @@ export async function runColabCli(argv: string[], colabDir = DEFAULT_COLAB_DIR):
   }
 
   if (sub === "workflows") {
-    const [, catalog] = loadColabCatalog(colabDir);
-    for (const [name, spec] of Object.entries(catalog.workflows).sort(([a], [b]) => a.localeCompare(b))) {
-      const params = Object.keys(spec.bindings)
-        .filter((k) => k !== "prompt" && k !== "negative_prompt")
-        .sort()
-        .join(", ");
-      const refs = `img:${spec.minimum_references.images}-${spec.references.images.length} vid:${spec.minimum_references.videos}-${spec.references.videos.length}`;
-      const modes = loadScriptCatalog(colabDir).workflows[name] ? "graph,script" : "graph";
-      process.stdout.write(`${name.padEnd(42)}  ${modes.padEnd(12)}  ${refs.padEnd(18)}  ${params}\n`);
+    const [, scripts] = loadColabCatalog(colabDir);
+    for (const [name, spec] of Object.entries(scripts.workflows).sort(([a], [b]) => a.localeCompare(b))) {
+      const params = Object.keys(spec.params).sort().join(", ");
+      const refs = `img:${spec.references.images.min}-${spec.references.images.max} vid:${spec.references.videos.min}-${spec.references.videos.max}`;
+      process.stdout.write(`${name.padEnd(42)}  ${refs.padEnd(18)}  ${params}\n`);
     }
     return;
   }
@@ -447,18 +458,11 @@ export async function runColabCli(argv: string[], colabDir = DEFAULT_COLAB_DIR):
   if (sub === "pack") {
     let taskFile: string | undefined;
     let outFile: string | undefined;
-    let mode: "graph" | "script" | undefined;
     for (let i = 0; i < rest.length; i++) {
       const token = rest[i];
       if (token === "-o" || token === "--output" || token === "--out") {
         outFile = rest[++i];
         if (!outFile) throw new ColabUsageError(`${token} 缺少取值`);
-      } else if (token === "--mode") {
-        const value = rest[++i];
-        if (value !== "graph" && value !== "script") {
-          throw new ColabUsageError(`--mode 必须是 graph 或 script，收到 "${value ?? ""}"`);
-        }
-        mode = value;
       } else if (token.startsWith("-")) {
         throw new ColabUsageError(`未知选项: ${token}`);
       } else if (!taskFile) {
@@ -467,10 +471,10 @@ export async function runColabCli(argv: string[], colabDir = DEFAULT_COLAB_DIR):
         throw new ColabUsageError(`多余的参数: ${token}`);
       }
     }
-    if (!taskFile) throw new ColabUsageError("用法: instafy colab pack <task.json> [-o <out.zip>] [--mode graph|script]");
-    const [cfg, catalog] = loadColabCatalog(colabDir);
+    if (!taskFile) throw new ColabUsageError("用法: instafy colab pack <task.json> [-o <out.zip>]");
+    const [cfg, scripts] = loadColabCatalog(colabDir);
     const target = outFile ?? taskFile.replace(/\.json$/i, "") + ".zip";
-    packTask(taskFile, target, path.join(colabDir, WORKFLOWS_DIR_NAME), cfg, catalog, { mode, colabDir });
+    packTask(taskFile, target, path.join(colabDir, WORKFLOWS_DIR_NAME), cfg, scripts);
     process.stdout.write(`Task package: ${target}\n`);
     return;
   }
@@ -510,33 +514,15 @@ export async function runColabCli(argv: string[], colabDir = DEFAULT_COLAB_DIR):
   }
 
   if (sub === "sync") {
-    let online = false;
-    let url: string | undefined;
-    let remoteDir: string | undefined;
-    for (let i = 0; i < rest.length; i++) {
-      const token = rest[i];
-      if (token === "--online") {
-        online = true;
-      } else if (token === "--url") {
-        url = rest[++i];
-        if (!url) throw new ColabUsageError("--url 缺少取值");
-      } else if (token === "--dir") {
-        remoteDir = rest[++i];
-        if (!remoteDir) throw new ColabUsageError("--dir 缺少取值");
-      } else {
-        throw new ColabUsageError(`未知选项: ${token}`);
-      }
+    if (rest.length > 0) {
+      throw new ColabUsageError(`未知选项: ${rest[0]}`);
     }
-    const packagedDir = path.join(PKG_ROOT, "workflows");
-    const userDir = resolveWorkflowsDir(undefined, loadConfig());
-    const workflowsDirs = userDir === packagedDir ? [packagedDir] : [userDir, packagedDir];
-    await syncColabAssets({
-      colabDir,
-      workflowsDirs,
-      online,
-      url,
-      remoteDir,
-    });
+    const result = syncColabScripts(colabDir);
+    process.stdout.write(
+      `Colab sync: ${result.workflows} script workflows verified` +
+        (result.updated.length > 0 ? ` (${result.updated.length} hashes updated: ${result.updated.join(", ")})` : "") +
+        "\n",
+    );
     return;
   }
 

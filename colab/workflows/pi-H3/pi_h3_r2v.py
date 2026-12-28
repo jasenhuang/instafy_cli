@@ -29,13 +29,13 @@ def run(ctx, params, refs):
         'Load LakonLab Adapter',
         model=n1[0],
         adapter_name='pi_h3_2step_dwd_adapter_int8_convrot.safetensors',
-        adapter_strength=1.0,
+        adapter_strength=1,
     )
     n6 = ctx.call_node(
         'MiniMaxH3SigmaShift',
         model=n5[0],
-        shift_video=12.0,
-        shift_audio=3.0,
+        shift_video=12,
+        shift_audio=3,
     )
     n2 = ctx.call_node(
         'CLIPLoader',
@@ -75,7 +75,7 @@ def run(ctx, params, refs):
         images=n9[0],
         mode='trim tail (default)',
         max_frames=frames,
-        fps=24.0,
+        fps=24,
     )
     args = {
         'clip': n2[0],
@@ -104,7 +104,7 @@ def run(ctx, params, refs):
         'pi-Flow Scheduler',
         model=n6[0],
         steps=2,
-        min_raw_t=0.0,
+        min_raw_t=0,
         max_raw_t=0.93,
         final_step_size_scale=0.6,
     )
@@ -133,7 +133,7 @@ def run(ctx, params, refs):
         'VHS_VideoCombine',
         images=n18[0],
         audio=n19[0],
-        frame_rate=24.0,
+        frame_rate=24,
         loop_count=0,
         filename_prefix='novel_colab/test',
         format='video/h264-mp4',

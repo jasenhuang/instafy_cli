@@ -103,13 +103,14 @@ def run(ctx, params, refs):
         conditioning=n187[0],
         latent=n185[0],
     )
-    n168 = ctx.call_node(
-        'ConditioningZeroOut',
-        conditioning=n167[0],
+    n199 = ctx.call_node(
+        'CLIPTextEncode',
+        text=negative_prompt,
+        clip=n158[0],
     )
     n188 = ctx.call_node(
         'ReferenceLatent',
-        conditioning=n168[0],
+        conditioning=n199[0],
         latent=n182[0],
     )
     n183 = ctx.call_node(

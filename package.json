@@ -10,7 +10,8 @@
   "files": [
     "dist",
     "workflows",
-    "colab"
+    "colab",
+    "templates"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/cli.js",
