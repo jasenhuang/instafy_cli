@@ -33,17 +33,16 @@ instafy run wan/wan_animate2_v2v --ref ./first.png --ref-video ./pose.mp4 -p "�
 instafy workflows            # 按远端目录列出工作流及可调参数
 instafy run zimage_turbo_t2i -p "雪夜小木屋" --steps 6 --json
 
-# 离线打统一格式任务包（与 instafy colab 格式一致，内置零依赖 run.py）
-instafy pack -w wan/wan_animate2_v2v --ref ./first.png -rv ./pose.mp4 -p "人物跳舞" -o ./dance.zip
-instafy pack ./colab/examples/pony_01.json -o ./pony.zip
-instafy pack ./colab/examples/pony_01.json -o ./pony-colab.zip --no-runner   # 纯数据 Colab 包
+# 从 task.json 离线打包（解析工作流与依赖素材，内置零依赖 run.py）
+instafy pack ./my-task.json -o ./my-task.zip
+instafy pack ./my-task.json -o ./my-task-data.zip --no-runner   # 仅输出纯数据包
 ```
 
 生成结果默认存到 `./outputs/`（`-o/--out` 可改），成功时 stdout 每行一个文件路径，进度日志走 stderr。
 
 ### 离线任务打包（`instafy pack`）
 
-`instafy pack` 不绑定任何目标机器，只在本地把工作流、配置参数、参考图 / 视频 / 音频打成一个无压缩 `ZIP_STORED` 任务包，结构与 `instafy colab` 统一，并默认附带零依赖 Python 3 脚本 `run.py`：
+`instafy pack <task.json>` 只读取一份 `task.json`，解析所依赖的本地工作流和参考图 / 视频 / 音频，将配置与素材整理打成一个无压缩 `ZIP_STORED` 任务包，默认附带零依赖 Python 3 脚本 `run.py`（Colab 的 `script` 任务打包请使用 `instafy colab pack`）：
 
 ```text
 <task>.zip

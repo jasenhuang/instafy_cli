@@ -19,7 +19,6 @@ import {
   jsonBytes,
   loadPackage,
   loadScriptCatalog,
-  packTask,
   pathIn,
   snapshotSources,
   validateIdentifier,
@@ -353,23 +352,21 @@ export async function packWorkflowTask(input: PackWorkflowTaskInput): Promise<Pa
 }
 
 export interface PackTaskFileOptions {
-  mode?: "graph" | "script";
   includeRunner?: boolean;
   colabDir?: string;
   log?: (message: string) => void;
 }
 
 /**
- * Pack a task.json file into a unified task archive.
- * - For `script` mode (or `script_only` workflows), delegates to `colab-package.ts#packTask`.
- * - For `graph` workflows present in `workflows/`, packs via `packWorkflowTask` (bundling `run.py` by default).
- * - If not found in `workflows/` but present in `colab/script_catalog.json`, packs as a Colab script package.
+ * Parse a `task.json` file, resolve its synced ComfyUI workflow and referenced
+ * media/config files, and package them into a portable ZIP_STORED archive.
+ * (For Colab `script` packages, use `instafy colab pack`.)
  */
 export async function packTaskFile(
   taskJsonPath: string,
   outputPath: string,
   options: PackTaskFileOptions = {},
-): Promise<string> {
+): Promise<PackWorkflowTaskResult> {
   const absTask = path.resolve(taskJsonPath);
   const colabDir = options.colabDir ?? DEFAULT_COLAB_DIR;
   const includeRunner = options.includeRunner ?? true;
@@ -382,79 +379,65 @@ export async function packTaskFile(
     throw new Error("task.json 缺少 workflow 字段");
   }
 
-  const scripts = loadScriptCatalog(colabDir);
-  const requestedMode = options.mode ?? (raw.execution as "graph" | "script" | undefined);
-  const wantsScript = requestedMode === "script";
-
-  const loadSources = (): SourcesConfig =>
-    JSON.parse(fs.readFileSync(path.join(colabDir, "sources.json"), "utf8")) as SourcesConfig;
-
-  if (wantsScript) {
-    return packTask(absTask, outputPath, path.join(colabDir, "workflows"), loadSources(), scripts);
+  const workflow = findWorkflow(workflowSpec);
+  if (!workflow) {
+    throw new Error(
+      `在本地 workflows/ 中找不到工作流 "${workflowSpec}"（先运行 instafy sync，或如果是 Colab script 任务请用 instafy colab pack）`,
+    );
   }
 
-  const novelWorkflow = findWorkflow(workflowSpec);
-  if (novelWorkflow) {
-    const taskDir = path.dirname(absTask);
-    const rawRefs = (raw.references ?? {}) as Record<string, unknown>;
-    const resolveRelList = (list: unknown): string[] => {
-      if (list === undefined) return [];
-      if (!Array.isArray(list)) throw new Error("references 列表格式错误");
-      return list.map((item) => {
-        if (typeof item !== "string" || item.length === 0 || path.isAbsolute(item)) {
-          throw new Error("task.json 中的参考素材路径必须是相对路径");
-        }
-        return pathIn(taskDir, item);
-      });
-    };
-    const poseRaw = rawRefs.pose;
-    let posePath: string | undefined;
-    if (poseRaw !== undefined) {
-      if (typeof poseRaw !== "string" || poseRaw.length === 0 || path.isAbsolute(poseRaw)) {
-        throw new Error("task.json 中的 references.pose 必须是相对路径");
+  const taskDir = path.dirname(absTask);
+  const rawRefs = (raw.references ?? {}) as Record<string, unknown>;
+  const resolveRelList = (list: unknown): string[] => {
+    if (list === undefined) return [];
+    if (!Array.isArray(list)) throw new Error("references 列表格式错误");
+    return list.map((item) => {
+      if (typeof item !== "string" || item.length === 0 || path.isAbsolute(item)) {
+        throw new Error("task.json 中的参考素材路径必须是相对路径");
       }
-      posePath = pathIn(taskDir, poseRaw);
-    }
-
-    const rawParams = (raw.params ?? {}) as Record<string, unknown>;
-    const numParam = (k: string): number | undefined => {
-      const v = rawParams[k];
-      if (v === undefined) return undefined;
-      if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`参数 ${k} 必须是数字`);
-      return v;
-    };
-
-    const result = await packWorkflowTask({
-      workflow: novelWorkflow,
-      outputPath,
-      id: typeof raw.id === "string" ? raw.id : undefined,
-      prompt: typeof raw.prompt === "string" ? raw.prompt : undefined,
-      negative: typeof raw.negative_prompt === "string" ? raw.negative_prompt : undefined,
-      params: {
-        width: numParam("width"),
-        height: numParam("height"),
-        seed: numParam("seed"),
-        steps: numParam("steps"),
-        cfg: numParam("cfg"),
-        seconds: numParam("seconds"),
-        fps: numParam("fps"),
-      },
-      media: {
-        images: resolveRelList(rawRefs.images),
-        videos: resolveRelList(rawRefs.videos),
-        audios: resolveRelList(rawRefs.audios),
-        pose: posePath,
-      },
-      includeRunner,
-      colabDir,
-      log: options.log,
+      return pathIn(taskDir, item);
     });
-    return result.archivePath;
+  };
+  const poseRaw = rawRefs.pose;
+  let posePath: string | undefined;
+  if (poseRaw !== undefined) {
+    if (typeof poseRaw !== "string" || poseRaw.length === 0 || path.isAbsolute(poseRaw)) {
+      throw new Error("task.json 中的 references.pose 必须是相对路径");
+    }
+    posePath = pathIn(taskDir, poseRaw);
   }
 
-  if (workflowSpec in scripts.workflows) {
-    return packTask(absTask, outputPath, path.join(colabDir, "workflows"), loadSources(), scripts);
-  }
+  const rawParams = (raw.params ?? {}) as Record<string, unknown>;
+  const numParam = (k: string): number | undefined => {
+    const v = rawParams[k];
+    if (v === undefined) return undefined;
+    if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`参数 ${k} 必须是数字`);
+    return v;
+  };
 
-  throw new Error(`找不到工作流 "${workflowSpec}"（本地 workflows/ 和 colab/ 中均不存在）`);
+  return packWorkflowTask({
+    workflow,
+    outputPath,
+    id: typeof raw.id === "string" ? raw.id : undefined,
+    prompt: typeof raw.prompt === "string" ? raw.prompt : undefined,
+    negative: typeof raw.negative_prompt === "string" ? raw.negative_prompt : undefined,
+    params: {
+      width: numParam("width"),
+      height: numParam("height"),
+      seed: numParam("seed"),
+      steps: numParam("steps"),
+      cfg: numParam("cfg"),
+      seconds: numParam("seconds"),
+      fps: numParam("fps"),
+    },
+    media: {
+      images: resolveRelList(rawRefs.images),
+      videos: resolveRelList(rawRefs.videos),
+      audios: resolveRelList(rawRefs.audios),
+      pose: posePath,
+    },
+    includeRunner,
+    colabDir,
+    log: options.log,
+  });
 }

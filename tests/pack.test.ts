@@ -201,30 +201,7 @@ describe("Unified portable task packaging (`instafy pack`)", () => {
     assert.equal(loaded.graph?.["121"].inputs.image, "");
   });
 
-  it("packTaskFile handles both graph task.json and Colab script task.json", async () => {
-    const img = path.join(tmp, "ref.png");
-    const vid = path.join(tmp, "src.mp4");
-    fs.writeFileSync(img, PNG);
-    fs.writeFileSync(vid, makeFakeMp4());
-
-    const scriptTaskFile = path.join(tmp, "aio.json");
-    fs.writeFileSync(
-      scriptTaskFile,
-      JSON.stringify({
-        schema_version: 1,
-        id: "aio-test-1",
-        workflow: "minimax_h3/minimax_h3_singularity_aio.json",
-        prompt: "Replace subject",
-        references: { images: ["ref.png"], videos: ["src.mp4"] },
-        params: { seed: 42 },
-      }),
-    );
-    const scriptZip = path.join(tmp, "aio.zip");
-    await packTaskFile(scriptTaskFile, scriptZip);
-    const loadedScript = loadPackage(scriptZip);
-    assert.equal(loadedScript.task.execution, "script");
-    assert.equal(loadedScript.graph, undefined);
-
+  it("packTaskFile packs local synced workflow from task.json and rejects colab-only workflows", async () => {
     const graphTaskFile = path.join(tmp, "qwen.json");
     fs.writeFileSync(
       graphTaskFile,
@@ -238,11 +215,27 @@ describe("Unified portable task packaging (`instafy pack`)", () => {
       }),
     );
     const graphZip = path.join(tmp, "qwen.zip");
-    await packTaskFile(graphTaskFile, graphZip);
+    const packed = await packTaskFile(graphTaskFile, graphZip);
+    assert.equal(packed.archivePath, graphZip);
     const loadedGraph = loadPackage(graphZip, undefined, { allowRunner: true });
     assert.equal(loadedGraph.task.id, "qwen-test-1");
     assert.ok(loadedGraph.graph);
     assert.ok(readZip(graphZip).entries.some((e) => e.name === "run.py"));
+
+    // Colab-only script workflows should be packed via `instafy colab pack`
+    const aioTaskFile = path.join(tmp, "aio.json");
+    fs.writeFileSync(
+      aioTaskFile,
+      JSON.stringify({
+        schema_version: 1,
+        id: "aio-test-1",
+        workflow: "minimax_h3/minimax_h3_singularity_aio.json",
+        prompt: "Replace subject",
+        references: {},
+        params: { seed: 42 },
+      }),
+    );
+    await assert.rejects(() => packTaskFile(aioTaskFile, path.join(tmp, "aio.zip")), /instafy colab pack/);
   });
 
   it("unzipped task package runs end-to-end directly via `python3 run.py`", async () => {

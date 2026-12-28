@@ -12,7 +12,7 @@ import {
 } from "./director.js";
 import { syncWorkflows } from "./sync.js";
 import { DEFAULT_URL, loadConfig, resolveBaseUrl, resolveOutDir, resolveTimeout } from "./config.js";
-import { packTaskFile, packWorkflowTask } from "./task-pack.js";
+import { packTaskFile } from "./task-pack.js";
 import { probeVideoFile, type VideoMeta } from "./video-probe.js";
 import {
   buildGraph,
@@ -81,8 +81,6 @@ interface Options {
   workflow?: string;
   out?: string;
   url?: string;
-  id?: string;
-  mode?: string;
   noRunner?: boolean;
   width?: number;
   height?: number;
@@ -106,7 +104,7 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   instafy image [选项] [提示词]     生成图片
   instafy video [选项] [提示词]     生成视频
   instafy run <工作流> [选项]       指定工作流生成（名称或相对路径）
-  instafy pack [task.json] [选项]   离线打包可独立运行的任务 ZIP（与 colab 格式统一）
+  instafy pack <task.json> [选项]   解析 task.json，将工作流与依赖素材打包为可独立运行的 ZIP
   instafy workflows                列出可用工作流
   instafy status <任务id> [--wait]  按 prompt_id 查询进度（--wait 等完成并下载结果）
   instafy sync [选项]              同步 ComfyUI 工作流并转成 API 格式
@@ -132,12 +130,10 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
       --json                以 JSON 打印结果
   -h, --help                显示帮助
 
-pack 选项（打包后手动上传到任意 ComfyUI 机器，解压运行 python3 run.py 即可）:
-  instafy pack <task.json> [-o out.zip] [--mode graph|script] [--no-runner]
-  instafy pack -w <工作流> [生成选项] [--id <任务id>] [-o out.zip] [--no-runner]
-      --id <任务id>         指定 task.json 里的任务 id（默认自动生成）
-      --mode <graph|script> 仅 task.json：指定打包模式
-      --no-runner           不包含 run.py，仅输出纯数据任务包（与 colab 严格一致）
+pack 选项（解析 task.json 打包后手动上传到任意 ComfyUI 机器，解压运行 python3 run.py 即可）:
+  instafy pack <task.json> [-o out.zip] [--no-runner] [--json]
+  -o, --out <zip>           输出 .zip 路径（默认同名 .zip）
+      --no-runner           不包含 run.py，仅输出纯数据包
 
 status 选项:
       --wait                轮询直到完成（超时按 --timeout），完成后自动下载
@@ -171,8 +167,7 @@ sync 选项:
   instafy image --ref ./me.jpg "换成东京夜景背景"
   instafy video --prompt "海边日落，镜头缓慢推进" --seconds 5
   instafy video -rv ./pose.mp4 -ra ./bgm.mp3 --ref ./first.png "镜头跟随人物"
-  instafy pack -w wan/wan_animate2_v2v --ref ./first.png -rv ./pose.mp4 -p "人物跳舞" -o ./dance.zip
-  instafy pack ./colab/examples/pony_01.json -o ./pony.zip
+  instafy pack ./my-task.json -o ./my-task.zip
   instafy video -p "海边日落" -a            # 提交即返回任务 id
   instafy status 3f1c0d2e --wait          # 轮询到底并下载结果
 `;
@@ -555,85 +550,12 @@ async function reportStatus(opts: Options): Promise<void> {
 }
 
 async function runPack(opts: Options): Promise<void> {
-  const includeRunner = !opts.noRunner;
-
-  // Mode 1: pack from a Colab/Instafy task.json file
-  const firstPos = opts.positional[0];
-  if (firstPos && firstPos.endsWith(".json") && !opts.workflow) {
-    const mode = opts.mode;
-    if (mode !== undefined && mode !== "graph" && mode !== "script") {
-      throw new UsageError(`--mode 必须是 graph 或 script，收到 "${mode}"`);
-    }
-    const target = opts.out ?? firstPos.replace(/\.json$/i, "") + ".zip";
-    const archive = await packTaskFile(firstPos, target, { mode, includeRunner, log });
-    if (opts.json) {
-      process.stdout.write(JSON.stringify({ package: archive }, null, 2) + "\n");
-    } else {
-      process.stdout.write(archive + "\n");
-    }
-    return;
+  const taskFile = opts.positional[0];
+  if (!taskFile) {
+    throw new UsageError("用法: instafy pack <task.json> [-o out.zip] [--no-runner] [--json]");
   }
-
-  // Mode 2: pack directly from CLI flags (-w <workflow> -p "..." --ref ... -o out.zip)
-  const prompt = opts.prompt ?? opts.positional[0];
-  const provided: Record<MediaKind, string[]> = { image: [], video: [], audio: [] };
-  for (const file of opts.refs ?? []) provided[inferMediaKind(file)].push(file);
-  for (const file of opts.refVideos ?? []) provided.video.push(file);
-  for (const file of opts.refAudios ?? []) provided.audio.push(file);
-  const counts: RefCounts = {
-    image: provided.image.length,
-    video: provided.video.length,
-    audio: provided.audio.length,
-  };
-
-  if (!opts.workflow) {
-    throw new UsageError("用法: instafy pack <task.json> [-o out.zip] 或 instafy pack -w <工作流> [选项] [-o out.zip]");
-  }
-  const config = loadConfig();
-  const workflow = resolveWorkflow(opts.workflow, undefined, counts, config.defaults, log);
-  if (!prompt && totalRefs(counts) === 0 && !opts.pose) {
-    throw new UsageError("请提供提示词（--prompt）或参考文件（--ref / --ref-video / --ref-audio / --pose）");
-  }
-
-  const seed = opts.seed ?? (workflow.bindings.seed ? Math.floor(Math.random() * 2 ** 32) : undefined);
-  warnUnsupported(workflow, {
-    prompt,
-    negative: opts.negative,
-    width: opts.width,
-    height: opts.height,
-    steps: opts.steps,
-    cfg: opts.cfg,
-    seed,
-    seconds: opts.seconds,
-    fps: opts.fps,
-  });
-
-  const target = opts.out ?? `${opts.id ?? workflow.name}.zip`;
-  const packed = await packWorkflowTask({
-    workflow,
-    outputPath: target,
-    id: opts.id,
-    prompt,
-    negative: opts.negative,
-    params: {
-      width: opts.width,
-      height: opts.height,
-      steps: opts.steps,
-      cfg: opts.cfg,
-      seed,
-      seconds: opts.seconds,
-      fps: opts.fps,
-    },
-    media: {
-      images: provided.image,
-      videos: provided.video,
-      audios: provided.audio,
-      pose: opts.pose,
-    },
-    includeRunner,
-    log,
-  });
-
+  const target = opts.out ?? taskFile.replace(/\.json$/i, "") + ".zip";
+  const packed = await packTaskFile(taskFile, target, { includeRunner: !opts.noRunner, log });
   if (opts.json) {
     process.stdout.write(
       JSON.stringify({ package: packed.archivePath, task: packed.task, seed: packed.seed }, null, 2) + "\n",
