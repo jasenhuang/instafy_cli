@@ -69,8 +69,8 @@ unzip task.zip -d task && cd task
 
 **2. 直接交给 Colab 执行**：
 ```bash
-instafy colab run task.zip --gpu A100 --dry-run
-instafy colab run task.zip --gpu A100
+instafy colab task.zip --gpu A100 --dry-run
+instafy colab task.zip --gpu A100
 ```
 Colab 端同样校验 `manifest.json` 与 `script_sha256`，但会忽略包内 `run.py`/`workflow.py`，改用 Colab 会话内已校验的 `colab/runtime/workflow_runner.py` 与 `scripts/` 副本执行。
 

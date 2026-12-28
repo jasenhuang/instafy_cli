@@ -1,6 +1,6 @@
 # Colab Script Task 运行时
 
-全部 19 条工作流统一采用 **纯 `script` 模式**，脚本放在仓库顶层 `scripts/<分组>/<名称>.py`（由 `instafy pack` 与 `instafy colab run` 共用）。打包统一使用 **`instafy pack <task.json>`**；同一份 ZIP 既可解压到 novel 机器运行 `python3 run.py --comfy-root /root/ComfyUI`，也可直接传给 **`instafy colab run <task.zip>`** 在 Colab 上执行（CPU 校验 Drive 缓存 → GPU 批处理运行 `colab/runtime/workflow_runner.py` → 收回结果），不启动 ComfyUI HTTP 服务。每条工作流在 `scripts/<分组>/<名称>.py` 内通过 `NAME` 和 `SPEC` 自描述（自动发现、实时计算 SHA-256）；Colab 运行时代码放在 `colab/runtime/`，公共模型与插件源放在 `colab/sources.json`。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（在线 HTTP 调用 ComfyUI 服务仍使用 `instafy image/video/run`。）
+全部 19 条工作流统一采用 **纯 `script` 模式**，脚本放在仓库顶层 `scripts/<分组>/<名称>.py`（由 `instafy pack` 与 `instafy colab` 共用）。打包统一使用 **`instafy pack <task.json>`**；同一份 ZIP 既可解压到 novel 机器运行 `python3 run.py --comfy-root /root/ComfyUI`，也可直接传给 **`instafy colab <task.zip>`** 在 Colab 上执行（CPU 校验 Drive 缓存 → GPU 批处理运行 `colab/runtime/workflow_runner.py` → 收回结果），不启动 ComfyUI HTTP 服务。每条工作流在 `scripts/<分组>/<名称>.py` 内通过 `NAME` 和 `SPEC` 自描述（自动发现、实时计算 SHA-256）；Colab 运行时代码放在 `colab/runtime/`，公共模型与插件源放在 `colab/sources.json`。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（在线 HTTP 调用 ComfyUI 服务仍使用 `instafy image/video/run`。）
 
 **已生成模板不等于已在 Colab 全部跑通。** 17 条工作流中，Pony 已在 Colab T4 上完成安装和出图验证，其它工作流尚未进行 GPU 推理验证。没有自动替换找不到的模型，也没有删除原工作流中的附加 LoRA（pi-H3 的明确迁移差异除外）。
 
@@ -31,16 +31,14 @@ instafy colab describe pony/pony_t2i.json
 统一任务包固定采用 `execution: "script"`，不生成 `graph.json`：
 
 - `instafy pack <task.json>` 自动读取顶层 `scripts/<分组>/<name>.py` 顶部的 `SPEC` 并实时计算文件 SHA-256，写入 `task.json` 的 `execution: "script"`、`script: "scripts/<分组>/<name>.py"`、`script_sha256`；
-- 默认同时打包 `run.py` 与 `workflow.py`（均纳入 `manifest.json` 校验，传 `--no-runner` 可省略），同一份 ZIP 既可在 novel 上直接解压跑 `python3 run.py`，也可直接交给 `instafy colab run`；
+- 默认同时打包 `run.py` 与 `workflow.py`（均纳入 `manifest.json` 校验，传 `--no-runner` 可省略），同一份 ZIP 既可在 novel 上直接解压跑 `python3 run.py`，也可直接交给 `instafy colab`；
 - Colab GPU 端通过 `colab/runtime/workflow_runner.py` 子进程执行已上传的 `<namespace>/scripts/<分组>/<name>.py` 中的 `run(ctx, params, refs)`，不执行 ZIP 内附带的 `run.py`/`workflow.py`，也不启动 ComfyUI HTTP 服务。
 
 ```bash
-instafy colab workflows
-instafy colab describe pony/pony_t2i.json
 instafy compile qwen/qwen_image_2_1_t2i                               # 将本地 workflows/ 中已同步的工作流编译为 scripts/*.py
 instafy pack examples/pony/pony_t2i.json -o task.zip
-instafy colab run task.zip --gpu T4 --dry-run
-instafy colab run task.zip --gpu T4
+instafy colab task.zip --gpu T4 --dry-run
+instafy colab task.zip --gpu T4
 ```
 
 任务包 ZIP 解压后的目录结构如下：

@@ -376,103 +376,65 @@ export function executePackages(
   }
 }
 
-export const COLAB_HELP = `instafy colab — 在 Colab 上执行统一任务包（CPU 预检 + GPU 批处理）
-
-说明:
-  工作流脚本统一放在 scripts/（用 instafy compile 从 workflows/ 编译），打包统一使用 instafy pack <task.json>；
-  同一份 ZIP 既可解压到 novel 机器直接运行 python3 run.py，也可直接交给 instafy colab run。
+export const COLAB_HELP = `instafy colab — 在 Colab 上执行 instafy pack 任务包（CPU 预检 + GPU 批处理）
 
 用法:
-  instafy colab workflows                    列出所有可用 script 工作流（scripts/）
-  instafy colab describe <工作流>            查看工作流支持的参数和参考素材数量
-  instafy colab run <zip...> [选项]          CPU 校验 Drive 缓存后申请 GPU 批量执行
+  instafy colab <zip...> [选项]
 
-run 选项:
+选项:
   --gpu <T4|L4|G4|A100|H100>   GPU 型号（默认 T4）
   --high-mem                   申请高内存 GPU 运行时
   --cpu-session <名称>         复用已有 CPU 会话（执行后不停止）
   -o, --output <目录>          本地结果收回目录（默认 colab/outputs）
   --dry-run                    仅做本地完整性和脚本哈希复验，不连 Colab
   --timeout <秒>               单任务超时秒数（默认 3600）
+  -h, --help                   显示帮助
 
 示例:
-  instafy colab workflows
-  instafy colab describe pony/pony_t2i.json
-  instafy compile qwen/qwen_image_2_1_t2i
   instafy pack examples/pony/pony_t2i.json -o /tmp/task.zip
-  instafy colab run /tmp/task.zip --gpu T4 --dry-run
-  instafy colab run /tmp/task.zip --gpu T4
+  instafy colab /tmp/task.zip --gpu T4 --dry-run
+  instafy colab /tmp/task.zip --gpu A100 --high-mem
 `;
 
 export async function runColabCli(
   argv: string[],
   colabDir = DEFAULT_COLAB_DIR,
   scriptsDir = DEFAULT_SCRIPTS_DIR,
+  deps: Omit<ExecuteDeps, "colabDir" | "scriptsDir"> = {},
 ): Promise<void> {
-  const sub = argv[0];
-  if (!sub || sub === "-h" || sub === "--help") {
+  if (argv.length === 0 || argv.includes("-h") || argv.includes("--help")) {
     process.stdout.write(COLAB_HELP);
     return;
   }
 
-  const rest = argv.slice(1);
-  if (rest.includes("-h") || rest.includes("--help")) {
-    process.stdout.write(COLAB_HELP);
-    return;
-  }
-
-  if (sub === "workflows") {
-    const [, scripts] = loadColabCatalog(colabDir, scriptsDir);
-    for (const [name, spec] of Object.entries(scripts.workflows).sort(([a], [b]) => a.localeCompare(b))) {
-      const params = Object.keys(spec.params).sort().join(", ");
-      const refs = `img:${spec.references.images.min}-${spec.references.images.max} vid:${spec.references.videos.min}-${spec.references.videos.max}`;
-      process.stdout.write(`${name.padEnd(42)}  ${refs.padEnd(18)}  ${params}\n`);
+  const packages: string[] = [];
+  const opts: ExecuteOptions = {};
+  for (let i = 0; i < argv.length; i++) {
+    const token = argv[i];
+    if (token === "--gpu") {
+      opts.gpu = argv[++i];
+      if (!opts.gpu) throw new ColabUsageError("--gpu 缺少取值");
+    } else if (token === "--high-mem") {
+      opts.highMem = true;
+    } else if (token === "--cpu-session") {
+      opts.cpuSession = argv[++i];
+      if (!opts.cpuSession) throw new ColabUsageError("--cpu-session 缺少取值");
+    } else if (token === "-o" || token === "--output" || token === "--out") {
+      opts.output = argv[++i];
+      if (!opts.output) throw new ColabUsageError(`${token} 缺少取值`);
+    } else if (token === "--dry-run") {
+      opts.dryRun = true;
+    } else if (token === "--timeout") {
+      const raw = argv[++i];
+      const num = Number(raw);
+      if (!Number.isInteger(num) || num <= 0) throw new ColabUsageError(`--timeout 必须为正整数，收到 "${raw}"`);
+      opts.timeout = num;
+    } else if (token.startsWith("-")) {
+      throw new ColabUsageError(`未知选项: ${token}`);
+    } else {
+      packages.push(token);
     }
-    return;
   }
-
-  if (sub === "describe") {
-    const workflow = rest[0];
-    if (!workflow) throw new ColabUsageError("用法: instafy colab describe <工作流>");
-    process.stdout.write(JSON.stringify(describeColabWorkflow(workflow, colabDir, scriptsDir), null, 2) + "\n");
-    return;
-  }
-
-  if (sub === "run") {
-    const packages: string[] = [];
-    const opts: ExecuteOptions = {};
-    for (let i = 0; i < rest.length; i++) {
-      const token = rest[i];
-      if (token === "--gpu") {
-        opts.gpu = rest[++i];
-        if (!opts.gpu) throw new ColabUsageError("--gpu 缺少取值");
-      } else if (token === "--high-mem") {
-        opts.highMem = true;
-      } else if (token === "--cpu-session") {
-        opts.cpuSession = rest[++i];
-        if (!opts.cpuSession) throw new ColabUsageError("--cpu-session 缺少取值");
-      } else if (token === "-o" || token === "--output" || token === "--out") {
-        opts.output = rest[++i];
-        if (!opts.output) throw new ColabUsageError(`${token} 缺少取值`);
-      } else if (token === "--dry-run") {
-        opts.dryRun = true;
-      } else if (token === "--timeout") {
-        const raw = rest[++i];
-        const num = Number(raw);
-        if (!Number.isInteger(num) || num <= 0) throw new ColabUsageError(`--timeout 必须为正整数，收到 "${raw}"`);
-        opts.timeout = num;
-      } else if (token.startsWith("-")) {
-        throw new ColabUsageError(`未知选项: ${token}`);
-      } else {
-        packages.push(token);
-      }
-    }
-    if (packages.length === 0) throw new ColabUsageError("用法: instafy colab run <zip...> [选项]");
-    executePackages(packages, opts, { colabDir, scriptsDir });
-    return;
-  }
-
-  throw new ColabUsageError(
-    `未知 colab 子命令 "${sub}"，可用: workflows / describe / run（编译脚本请用 instafy compile，打包请用 instafy pack）`,
-  );
+  if (packages.length === 0) throw new ColabUsageError("用法: instafy colab <zip...> [选项]");
+  executePackages(packages, opts, { ...deps, colabDir, scriptsDir });
 }

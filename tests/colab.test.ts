@@ -128,9 +128,14 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.throws(() => pack("bad-steps", { params: { steps: 1.5 } }), /integer/);
     assert.throws(() => pack("bad-prompt", { prompt: "   " }), /non-empty prompt/);
 
-    // `instafy colab pack` / `import` were promoted to top-level `instafy pack` / `instafy compile`
-    await assert.rejects(() => runColabCli(["pack", "foo.json"]), /instafy pack/);
-    await assert.rejects(() => runColabCli(["import", "foo"]), /instafy compile/);
+    // `instafy colab` directly accepts `<zip...>` without nested subcommands
+    const dryArchive = pack("cli-dry");
+    await runColabCli([dryArchive, "--gpu", "T4", "--dry-run"], DEFAULT_COLAB_DIR, SCRIPTS_DIR, {
+      colab: () => {
+        throw new Error("should not call colab during dry-run");
+      },
+    });
+    await assert.rejects(() => runColabCli(["--gpu", "T4"]), /instafy colab <zip\.\.\.>/);
 
     // No stale zip left behind on failure
     assert.equal(fs.existsSync(path.join(tmp, "bad-width.zip")), false);

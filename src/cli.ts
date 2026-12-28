@@ -110,7 +110,7 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   instafy workflows                列出可用工作流
   instafy status <任务id> [--wait]  按 prompt_id 查询进度（--wait 等完成并下载结果）
   instafy sync [选项]              同步 ComfyUI 工作流并转成 API 格式
-  instafy colab <子命令> [选项]     打包任务并在 Colab 上执行（见 instafy colab --help）
+  instafy colab <zip...> [选项]     在 Colab 上批量执行任务包（见 instafy colab --help）
 
 选项:
   -p, --prompt <文本>       提示词（也可直接放在命令后面）
@@ -140,7 +140,7 @@ compile 选项（将本地已同步的 workflows/*.json 编译成 scripts/*.py�
 pack 选项（解析 task.json，将 scripts/ 对应工作流与依赖素材打包为统一 ZIP）:
   instafy pack <task.json> [-o out.zip] [--no-runner] [--json]
   同一份 ZIP 既可上传到 novel 解压直接运行 python3 run.py --comfy-root /root/ComfyUI，
-  也可直接传给 instafy colab run <task.zip> --gpu A100 执行。
+  也可直接传给 instafy colab <task.zip> --gpu A100 执行。
   -o, --out <zip>           输出 .zip 路径（默认同名 .zip）
       --no-runner           不包含 run.py 与 workflow.py，仅输出纯数据包
 
