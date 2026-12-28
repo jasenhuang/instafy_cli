@@ -15,6 +15,17 @@ SPEC = json.loads(r"""
       "min": 0.001,
       "type": "number"
     },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 16,
+      "type": "integer"
+    },
+    "megapixels": {
+      "max": 16,
+      "min": 0.05,
+      "type": "number"
+    },
     "seconds": {
       "min": 0.001,
       "type": "number"
@@ -27,6 +38,12 @@ SPEC = json.loads(r"""
     "steps": {
       "max": 10000,
       "min": 1,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 16,
       "type": "integer"
     }
   },
@@ -64,6 +81,9 @@ def run(ctx, params, refs):
     cfg = params.get('cfg', 1)
     fps = params.get('fps', 24)
     seconds = params.get('seconds', 5)
+    width_override = params.get('width')
+    height_override = params.get('height')
+    megapixels = float(params.get('megapixels', 1))
     img_0 = ctx.stage_input(ref_images[0], 'images', 0) if len(ref_images) > 0 else None
     vid_0 = ctx.stage_input(ref_videos[0], 'videos', 0) if len(ref_videos) > 0 else None
 
@@ -91,15 +111,17 @@ def run(ctx, params, refs):
         width=n608[0],
         height=n608[1],
         mode='megapixels',
-        megapixels=1,
+        megapixels=megapixels,
         multiple=2,
         long_edge=1152,
         align=32,
     )
+    target_w = width_override if width_override is not None else n866[0]
+    target_h = height_override if height_override is not None else n866[1]
     args = {
         'resize_type': 'scale dimensions',
-        'resize_type.width': n866[0],
-        'resize_type.height': n866[1],
+        'resize_type.width': target_w,
+        'resize_type.height': target_h,
         'resize_type.crop': 'center',
         'scale_method': 'area',
         'input': n288[0],

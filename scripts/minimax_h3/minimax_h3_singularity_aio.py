@@ -35,6 +35,21 @@ SPEC = json.loads(r"""
       "min": 0.1,
       "type": "number"
     },
+    "refine_denoise": {
+      "max": 1,
+      "min": 0.01,
+      "type": "number"
+    },
+    "refine_passes": {
+      "max": 4,
+      "min": 1,
+      "type": "integer"
+    },
+    "refine_steps": {
+      "max": 100,
+      "min": 1,
+      "type": "integer"
+    },
     "seconds": {
       "min": 0.1,
       "type": "number"
@@ -112,6 +127,24 @@ def _round_fps(fps):
     return round(fps, 3)
 
 
+def _unwrap_director_images(value):
+    """Unwrap MiniMaxH3Director OUTPUT_IS_LIST image output into a single [F, H, W, C] tensor."""
+    if isinstance(value, (list, tuple)):
+        if len(value) == 1:
+            return value[0]
+        if len(value) > 1 and all(hasattr(item, 'shape') for item in value):
+            import torch
+            return torch.cat(list(value), dim=0)
+    return value
+
+
+def _unwrap_director_audio(value):
+    """Unwrap MiniMaxH3Director OUTPUT_IS_LIST audio output into a single AUDIO dict."""
+    if isinstance(value, (list, tuple)):
+        return value[0] if value else None
+    return value
+
+
 def _parse_rate(raw):
     if not raw or raw in ('0/0', 'N/A'):
         return 0.0
@@ -129,8 +162,7 @@ def probe_video_meta(video_path):
     cmd = [
         'ffprobe', '-v', 'error',
         '-select_streams', 'v:0',
-        '-show_entries',
-        'stream=width,height,r_frame_rate,avg_frame_rate,nb_frames,duration:stream_tags=rotate:stream_side_data=rotation:format=duration',
+        '-show_streams', '-show_format',
         '-of', 'json',
         str(video_path),
     ]
@@ -384,6 +416,9 @@ def run(ctx, params, refs):
     else:
         total_frames = video_meta['frame_count']
     megapixels = float(params.get('megapixels', 1.4))
+    refine_steps = int(params.get('refine_steps', 2))
+    refine_denoise = float(params.get('refine_denoise', 0.2))
+    refine_passes = int(params.get('refine_passes', 1))
     sol_tau = float(params.get('sol_tau', 1.3))
 
     timeline = build_timeline_data(
@@ -456,8 +491,8 @@ def run(ctx, params, refs):
     n734 = ctx.call_node(
         'BasicScheduler',
         scheduler='simple',
-        steps=2,
-        denoise=0.2,
+        steps=refine_steps,
+        denoise=refine_denoise,
         model=n735[0],
     )
     n731 = ctx.call_node(
@@ -466,7 +501,7 @@ def run(ctx, params, refs):
         upscale_method='h3_latent',
         latent_upscale_model='minimax_h3_latent_upscaler_3d_fp16.safetensors',
         sampler='euler',
-        passes=1,
+        passes=refine_passes,
         seed_mode='inherit',
         seed=0,
         aspect_ratio='跟随导演台',
@@ -520,8 +555,8 @@ def run(ctx, params, refs):
     if isinstance(n5, (list, tuple)) and len(n5) > 5 and n5[5]:
         print(n5[5], flush=True)
 
-    refined_images = n5[0]
-    refined_audio = n5[1]
+    refined_images = _unwrap_director_images(n5[0])
+    refined_audio = _unwrap_director_audio(n5[1])
     refined_fps = n5[2]
 
     # Release all Stage 1 & Stage 2 models before RIFE 2x frame interpolation

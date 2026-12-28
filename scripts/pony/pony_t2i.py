@@ -17,6 +17,21 @@ SPEC = json.loads(r"""
       "multiple_of": 8,
       "type": "integer"
     },
+    "refine_denoise": {
+      "max": 1,
+      "min": 0,
+      "type": "number"
+    },
+    "refine_scale": {
+      "max": 4,
+      "min": 1,
+      "type": "number"
+    },
+    "refine_steps": {
+      "max": 10000,
+      "min": 1,
+      "type": "integer"
+    },
     "seed": {
       "max": 18446744073709551615,
       "min": 0,
@@ -62,6 +77,9 @@ def run(ctx, params, refs):
     seed = params.get('seed', 42)
     steps = params.get('steps', 20)
     cfg = params.get('cfg', 7)
+    refine_steps = int(params.get('refine_steps', 15))
+    refine_denoise = float(params.get('refine_denoise', 0.5))
+    refine_scale = float(params.get('refine_scale', 1.5))
 
     n10 = (cfg,)
     n1 = ctx.call_node(
@@ -109,17 +127,17 @@ def run(ctx, params, refs):
     n12 = ctx.call_node(
         'LatentUpscaleBy',
         upscale_method='nearest-exact',
-        scale_by=1.5,
+        scale_by=refine_scale,
         samples=n5[0],
     )
     n13 = ctx.call_node(
         'KSampler',
         seed=seed,
-        steps=15,
+        steps=refine_steps,
         cfg=n10[0],
         sampler_name='euler',
         scheduler='normal',
-        denoise=0.5,
+        denoise=refine_denoise,
         model=n1[0],
         positive=n2[0],
         negative=n3[0],

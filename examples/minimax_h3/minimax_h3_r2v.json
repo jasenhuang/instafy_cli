@@ -17,6 +17,7 @@
     "steps": 6,
     "fps": 24,
     "seconds": 5,
+    "upscale_scale": 1.5,
     "seed": 42
   }
 }

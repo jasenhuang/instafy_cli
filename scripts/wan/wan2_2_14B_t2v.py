@@ -6,6 +6,11 @@ SPEC = json.loads(r"""
 {
   "negative_prompt": true,
   "params": {
+    "cfg": {
+      "max": 30,
+      "min": 0,
+      "type": "number"
+    },
     "fps": {
       "min": 0.001,
       "type": "number"
@@ -23,6 +28,16 @@ SPEC = json.loads(r"""
     "seed": {
       "max": 18446744073709551615,
       "min": 0,
+      "type": "integer"
+    },
+    "split_step": {
+      "max": 1000,
+      "min": 1,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 1000,
+      "min": 2,
       "type": "integer"
     },
     "width": {
@@ -66,18 +81,15 @@ def run(ctx, params, refs):
     seed = params.get('seed', 42)
     fps = params.get('fps', 24)
     seconds = params.get('seconds', 5)
+    steps = int(params.get('steps', 4))
+    split_step = min(steps - 1, max(1, int(params.get('split_step', max(1, steps // 2)))))
+    cfg = float(params.get('cfg', 1))
 
     n187 = (fps,)
     n189 = (True,)
-    n176 = (20,)
-    n178 = (4,)
-    n184 = (n178[0],) if n189[0] else (n176[0],)
-    n181 = (3.5,)
-    n180 = (1,)
-    n186 = (n180[0],) if n189[0] else (n181[0],)
-    n177 = (10,)
-    n179 = (2,)
-    n185 = (n179[0],) if n189[0] else (n177[0],)
+    n184 = (steps,)
+    n186 = (cfg,)
+    n185 = (split_step,)
 
     # Stage 1: Encode text with UMT5 CLIP, then release before loading 14B UNets
     n161 = ctx.call_node(

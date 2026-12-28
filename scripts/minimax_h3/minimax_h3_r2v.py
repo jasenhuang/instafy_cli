@@ -31,6 +31,11 @@ SPEC = json.loads(r"""
       "min": 1,
       "type": "integer"
     },
+    "upscale_scale": {
+      "max": 4,
+      "min": 1,
+      "type": "number"
+    },
     "width": {
       "max": 8192,
       "min": 32,
@@ -77,6 +82,7 @@ def run(ctx, params, refs):
     steps = params.get('steps', 6)
     fps = params.get('fps', 24)
     seconds = params.get('seconds', 15)
+    upscale_scale = float(params.get('upscale_scale', 1.5))
     img_0 = ctx.stage_input(ref_images[0], 'images', 0) if len(ref_images) > 0 else None
     vid_0 = ctx.stage_input(ref_videos[0], 'videos', 0) if len(ref_videos) > 0 else None
 
@@ -212,7 +218,7 @@ def run(ctx, params, refs):
     args = {
         'model_name': 'minimax_h3_latent_upscaler_3d_fp16.safetensors',
         'mode': 'scale by multiplier',
-        'mode.scale': 1.5,
+        'mode.scale': upscale_scale,
         'align': 32,
         'device': 'cuda',
         'precision': 'fp16',

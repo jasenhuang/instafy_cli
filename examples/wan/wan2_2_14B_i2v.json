@@ -10,8 +10,12 @@
     ]
   },
   "params": {
+    "steps": 4,
+    "split_step": 2,
+    "cfg": 1,
     "fps": 24,
     "seconds": 5,
+    "megapixels": 1,
     "seed": 42
   }
 }

@@ -8,7 +8,7 @@ SPEC = json.loads(r"""
   "params": {
     "frames": {
       "max": 362,
-      "min": 124,
+      "min": 22,
       "multiple_of": 17,
       "remainder": 5,
       "type": "integer"

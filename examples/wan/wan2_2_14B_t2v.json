@@ -8,6 +8,9 @@
   "params": {
     "width": 640,
     "height": 640,
+    "steps": 4,
+    "split_step": 2,
+    "cfg": 1,
     "fps": 24,
     "seconds": 5,
     "seed": 42

@@ -162,6 +162,10 @@ class ScriptContext:
                         self.queue = []
                     def get_current_queue(self):
                         return ([], [])
+                    def get_current_queue_volatile(self):
+                        return ([], [])
+                    def get_history(self, *args, **kwargs):
+                        return {}
 
                 class _DummyNodeReplaceManager:
                     def register(self, *args, **kwargs):
@@ -174,11 +178,37 @@ class ScriptContext:
                         self.prompt_queue = _DummyPromptQueue()
                         self.node_replace_manager = _DummyNodeReplaceManager()
                         self.client_id = None
+                        self.last_node_id = None
+                        self.last_prompt_id = None
+                        self.workflow_metadata = {}
+                        self.on_prompt_handlers = []
+                        self.sockets = {}
+                        self.sockets_metadata = {}
+                        self.supports = ['custom_nodes_from_web']
+                        self.number = 0
+                        self.web_root = ''
+                        self.loop = None
                     def send_sync(self, *args, **kwargs):
+                        return None
+                    def send_progress_text(self, *args, **kwargs):
                         return None
                     def queue_updated(self, *args, **kwargs):
                         return None
-                    def add_on_prompt_handler(self, *args, **kwargs):
+                    def add_on_prompt_handler(self, handler, *args, **kwargs):
+                        self.on_prompt_handlers.append(handler)
+                    def trigger_on_prompt(self, json_data):
+                        return json_data
+                    def get_queue_info(self):
+                        return {'exec_info': {'queue_remaining': 0}}
+                    async def send(self, *args, **kwargs):
+                        return None
+                    async def send_json(self, *args, **kwargs):
+                        return None
+                    async def send_bytes(self, *args, **kwargs):
+                        return None
+                    async def send_image(self, *args, **kwargs):
+                        return None
+                    async def send_image_with_metadata(self, *args, **kwargs):
                         return None
 
                 PromptServer.instance = _DummyPromptServer()
@@ -222,8 +252,49 @@ class ScriptContext:
             except TypeError:
                 continue
 
+    def _prepare_list_inputs(self, cls, inputs):
+        if not getattr(cls, 'INPUT_IS_LIST', False):
+            return inputs
+        return {k: (v if isinstance(v, list) else [v]) for k, v in inputs.items()}
+
+    def _normalize_node_outputs(self, cls, result):
+        if hasattr(result, 'args'):
+            result = result.args
+        elif isinstance(result, dict) and isinstance(result.get('result'), (tuple, list)):
+            result = result['result']
+        if not isinstance(result, (tuple, list)):
+            return result
+        output_is_list = getattr(cls, 'OUTPUT_IS_LIST', None)
+        if output_is_list is None and callable(getattr(cls, 'GET_SCHEMA', None)):
+            try:
+                schema = cls.GET_SCHEMA()
+                outputs = getattr(schema, 'outputs', None) or []
+                if any(getattr(item, 'is_output_list', False) for item in outputs):
+                    output_is_list = [bool(getattr(item, 'is_output_list', False)) for item in outputs]
+            except Exception:
+                output_is_list = None
+        if not output_is_list:
+            return result
+        normalized = []
+        for idx, value in enumerate(result):
+            if idx < len(output_is_list) and output_is_list[idx] and isinstance(value, list):
+                if len(value) == 1:
+                    normalized.append(value[0])
+                    continue
+                if len(value) > 1 and all(hasattr(item, 'shape') for item in value):
+                    try:
+                        import torch
+                        normalized.append(torch.cat(value, dim=0))
+                        continue
+                    except Exception:
+                        pass
+            normalized.append(value)
+        return tuple(normalized)
+
     def _call_v3_node(self, cls, inputs):
         from comfy_api.latest import _io, io
+        input_is_list = bool(getattr(cls, 'INPUT_IS_LIST', False))
+        inputs = self._prepare_list_inputs(cls, inputs)
         valid_inputs = cls.INPUT_TYPES()
         _, hidden_spec, v3_data = _io.get_finalized_class_inputs(valid_inputs, inputs)
         hidden_values = {}
@@ -241,12 +312,10 @@ class ScriptContext:
         if hasattr(cls, 'VALIDATE_CLASS'):
             cls.VALIDATE_CLASS()
         class_clone = cls.PREPARE_CLASS_CLONE(v3_data)
-        nested = _io.build_nested_inputs(inputs, v3_data, input_is_list=bool(getattr(cls, 'INPUT_IS_LIST', False)))
+        nested = _io.build_nested_inputs(inputs, v3_data, input_is_list=input_is_list)
         function = getattr(class_clone, cls.FUNCTION)
         result = self._run_maybe_async(function(**nested))
-        if hasattr(result, 'args'):
-            return result.args
-        return result
+        return self._normalize_node_outputs(cls, result)
 
     def call_node(self, class_type, **inputs):
         mapping = self._node_mapping()
@@ -276,10 +345,9 @@ class ScriptContext:
                     hidden[name] = value
             if hidden:
                 inputs = {**hidden, **inputs}
+        inputs = self._prepare_list_inputs(cls, inputs)
         result = self._run_maybe_async(function(**inputs))
-        if hasattr(result, 'args'):
-            return result.args
-        return result
+        return self._normalize_node_outputs(cls, result)
 
     def soft_empty_cache(self):
         try:
@@ -482,7 +550,19 @@ def main() -> int:
     module = load_workflow_module(workflow_path)
     ctx = ScriptContext(comfy_root, output_dir, prefix, str(task.get('workflow', '')), task)
     print(f'Running {task_id} ({task.get("workflow")}) against {comfy_root} ...', file=sys.stderr, flush=True)
-    result = module.run(ctx, params, refs)
+    try:
+        import torch
+        grad_ctx = torch.inference_mode()
+    except Exception:
+        import contextlib
+        grad_ctx = contextlib.nullcontext()
+    try:
+        with grad_ctx:
+            result = module.run(ctx, params, refs)
+    except Exception:
+        import traceback
+        traceback.print_exc(file=sys.stderr)
+        raise
     files = normalize_outputs(result, output_dir)
     if not files:
         raise RuntimeError('Workflow produced no output files')

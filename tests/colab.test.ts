@@ -237,7 +237,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(desc.execution, "script");
     assert.equal(desc.script, "scripts/pony/pony_t2i.py");
     assert.equal(desc.negative_prompt, true);
-    assert.deepEqual(desc.params, ["cfg", "height", "seed", "steps", "width"]);
+    assert.deepEqual(desc.params, ["cfg", "height", "refine_denoise", "refine_scale", "refine_steps", "seed", "steps", "width"]);
 
     const aioDesc = describeColabWorkflow("minimax_h3/minimax_h3_singularity_aio.json");
     assert.equal(aioDesc.execution, "script");

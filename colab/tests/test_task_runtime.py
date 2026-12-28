@@ -640,7 +640,7 @@ class ScriptGeneratedTests(unittest.TestCase):
                             (out_dir / 'out.bin').write_bytes(b'ok')
                             return ({},)
                         if class_type == 'MiniMaxH3Director':
-                            return (['f0', 'f1'], 'audio', 24.0, 2, None, 'ok', None, None)
+                            return (['frames_tensor'], ['audio_dict'], 24.0, 2, None, 'ok', None, None)
                         if class_type == 'ComfyMathExpression':
                             return (48.0, 124, True)
                         return tuple(f'{class_type}:{i}' for i in range(8))
@@ -685,6 +685,13 @@ class ScriptGeneratedTests(unittest.TestCase):
                     self.assertNotIn('ContextWindowsManual', types_order)
                     text_prompts = [inp['text'] for t, inp in ctx.events if t == 'CLIPTextEncode']
                     self.assertFalse(any('origami' in p.lower() for p in text_prompts))
+
+                # Verify MiniMaxH3Director OUTPUT_IS_LIST outputs are unwrapped before FrameInterpolate / CreateVideo
+                if script_path.name == 'minimax_h3_singularity_aio.py':
+                    fi_calls = [inp for t, inp in ctx.events if t == 'FrameInterpolate']
+                    cv_calls = [inp for t, inp in ctx.events if t == 'CreateVideo']
+                    self.assertEqual(fi_calls[0]['images'], 'frames_tensor')
+                    self.assertEqual(cv_calls[0]['audio'], 'audio_dict')
 
                 # Verify flux2_klein_i2i passes dynamic width/height to Flux2Scheduler
                 if script_path.name == 'flux2_klein_i2i.py':
@@ -827,6 +834,58 @@ class ScriptRunnerTests(unittest.TestCase):
                 res = ctx.call_node('BlockSparseAttention', selection='sol-attn', **{'selection.tau': 1.3})
             self.assertEqual(init_called, [(True, True)])
             self.assertEqual(res, ('sol-attn:1.3',))
+
+    def test_call_node_normalizes_output_is_list_input_is_list_and_ui_result(self):
+        import importlib.util
+        import types
+        import workflow_runner as wr
+
+        run_spec = importlib.util.spec_from_file_location('standalone_run_mod', PKG_ROOT / 'templates' / 'run.py')
+        run_mod = importlib.util.module_from_spec(run_spec)
+        run_spec.loader.exec_module(run_mod)
+
+        class ListOutNode:
+            FUNCTION = 'execute'
+            OUTPUT_IS_LIST = (True, True, False)
+
+            def execute(self):
+                return (['img_tensor'], [{'waveform': 'pcm'}], 24.0)
+
+        class ListInNode:
+            FUNCTION = 'execute'
+            INPUT_IS_LIST = True
+
+            def execute(self, item, tag):
+                return (f'{item!r}|{tag!r}',)
+
+        class UiResultNode:
+            FUNCTION = 'execute'
+
+            def execute(self):
+                return {'ui': {'text': ['hi']}, 'result': ('unwrapped_val',)}
+
+        fake_nodes = types.SimpleNamespace(
+            NODE_CLASS_MAPPINGS={
+                'ListOutNode': ListOutNode,
+                'ListInNode': ListInNode,
+                'UiResultNode': UiResultNode,
+            }
+        )
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            contexts = [
+                wr.ScriptContext(base, base, base / 'out', 'prefix', 'test', {'id': 't1'}),
+                run_mod.ScriptContext(base, base / 'out', 'prefix', 'test', {'id': 't1'}),
+            ]
+            for ctx in contexts:
+                ctx._nodes = fake_nodes
+                out = ctx.call_node('ListOutNode')
+                self.assertEqual(out, ('img_tensor', {'waveform': 'pcm'}, 24.0))
+                res_in = ctx.call_node('ListInNode', item='single', tag=['already'])
+                self.assertEqual(res_in, ("['single']|['already']",))
+                res_ui = ctx.call_node('UiResultNode')
+                self.assertEqual(res_ui, ('unwrapped_val',))
 
 
 if __name__ == '__main__':

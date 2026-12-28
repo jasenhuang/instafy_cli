@@ -163,6 +163,24 @@ def _round_fps(fps):
     return round(fps, 3)
 
 
+def _unwrap_director_images(value):
+    """Unwrap MiniMaxH3Director OUTPUT_IS_LIST image output into a single [F, H, W, C] tensor."""
+    if isinstance(value, (list, tuple)):
+        if len(value) == 1:
+            return value[0]
+        if len(value) > 1 and all(hasattr(item, 'shape') for item in value):
+            import torch
+            return torch.cat(list(value), dim=0)
+    return value
+
+
+def _unwrap_director_audio(value):
+    """Unwrap MiniMaxH3Director OUTPUT_IS_LIST audio output into a single AUDIO dict."""
+    if isinstance(value, (list, tuple)):
+        return value[0] if value else None
+    return value
+
+
 def _parse_rate(raw):
     if not raw or raw in ('0/0', 'N/A'):
         return 0.0
@@ -180,8 +198,7 @@ def probe_video_meta(video_path):
     cmd = [
         'ffprobe', '-v', 'error',
         '-select_streams', 'v:0',
-        '-show_entries',
-        'stream=width,height,r_frame_rate,avg_frame_rate,nb_frames,duration:stream_tags=rotate:stream_side_data=rotation:format=duration',
+        '-show_streams', '-show_format',
         '-of', 'json',
         str(video_path),
     ]
@@ -728,8 +745,8 @@ def run(ctx, params, refs):
     if isinstance(n5, (list, tuple)) and len(n5) > 5 and n5[5]:
         print(n5[5], flush=True)
 
-    draft_images = n5[0]
-    draft_audio = n5[1]
+    draft_images = _unwrap_director_images(n5[0])
+    draft_audio = _unwrap_director_audio(n5[1])
     draft_fps = n5[2]
 
     # Free Stage 1 SingularityV3 UNet before loading Stage 2 Ref2VA IC stack

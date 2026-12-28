@@ -10,6 +10,9 @@
     "height": 768,
     "steps": 20,
     "cfg": 7,
+    "refine_steps": 15,
+    "refine_denoise": 0.5,
+    "refine_scale": 1.5,
     "seed": 42
   }
 }

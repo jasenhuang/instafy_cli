@@ -6,8 +6,24 @@ SPEC = json.loads(r"""
 {
   "negative_prompt": true,
   "params": {
+    "cfg": {
+      "max": 30,
+      "min": 0,
+      "type": "number"
+    },
     "fps": {
       "min": 0.001,
+      "type": "number"
+    },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 16,
+      "type": "integer"
+    },
+    "megapixels": {
+      "max": 16,
+      "min": 0.05,
       "type": "number"
     },
     "seconds": {
@@ -17,6 +33,22 @@ SPEC = json.loads(r"""
     "seed": {
       "max": 18446744073709551615,
       "min": 0,
+      "type": "integer"
+    },
+    "split_step": {
+      "max": 1000,
+      "min": 1,
+      "type": "integer"
+    },
+    "steps": {
+      "max": 1000,
+      "min": 2,
+      "type": "integer"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 16,
       "type": "integer"
     }
   },
@@ -56,19 +88,19 @@ def run(ctx, params, refs):
     seed = params.get('seed', 42)
     fps = params.get('fps', 24)
     seconds = params.get('seconds', 5)
+    steps = int(params.get('steps', 4))
+    split_step = min(steps - 1, max(1, int(params.get('split_step', max(1, steps // 2)))))
+    cfg = float(params.get('cfg', 1))
+    width_override = params.get('width')
+    height_override = params.get('height')
+    megapixels = float(params.get('megapixels', 1))
     img_0 = ctx.stage_input(ref_images[0], 'images', 0) if len(ref_images) > 0 else None
 
     n193 = (fps,)
+    n188 = (steps,)
+    n189 = (cfg,)
+    n187 = (split_step,)
     n172 = (True,)
-    n169 = (20,)
-    n185 = (4,)
-    n188 = (n185[0],) if n172[0] else (n169[0],)
-    n178 = (3.5,)
-    n183 = (1,)
-    n189 = (n183[0],) if n172[0] else (n178[0],)
-    n177 = (10,)
-    n184 = (2,)
-    n187 = (n184[0],) if n172[0] else (n177[0],)
 
     # Stage 1: Encode text & start image, then release UMT5 CLIP before loading 14B UNets
     n97 = None
@@ -88,11 +120,13 @@ def run(ctx, params, refs):
         width=n196[0],
         height=n196[1],
         mode='megapixels',
-        megapixels=1,
+        megapixels=megapixels,
         multiple=2,
         long_edge=1440,
         align=32,
     )
+    target_w = width_override if width_override is not None else n197[0]
+    target_h = height_override if height_override is not None else n197[1]
     n192 = (seconds,)
     args = {
         'expression': 'floor (a * b + 1)',
@@ -121,8 +155,8 @@ def run(ctx, params, refs):
         vae_name='wan_2.1_vae.safetensors',
     )
     args = {
-        'width': n197[0],
-        'height': n197[1],
+        'width': target_w,
+        'height': target_h,
         'length': n194[1],
         'batch_size': 1,
         'positive': n171[0],

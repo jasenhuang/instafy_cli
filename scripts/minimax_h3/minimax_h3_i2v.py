@@ -11,6 +11,17 @@ SPEC = json.loads(r"""
       "min": 24,
       "type": "number"
     },
+    "height": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
+      "type": "integer"
+    },
+    "megapixels": {
+      "max": 16,
+      "min": 0.05,
+      "type": "number"
+    },
     "seconds": {
       "min": 0.001,
       "type": "number"
@@ -23,6 +34,17 @@ SPEC = json.loads(r"""
     "steps": {
       "max": 10000,
       "min": 1,
+      "type": "integer"
+    },
+    "upscale_scale": {
+      "max": 4,
+      "min": 1,
+      "type": "number"
+    },
+    "width": {
+      "max": 8192,
+      "min": 32,
+      "multiple_of": 32,
       "type": "integer"
     }
   },
@@ -64,6 +86,10 @@ def run(ctx, params, refs):
     steps = params.get('steps', 6)
     fps = params.get('fps', 24)
     seconds = params.get('seconds', 5)
+    width_override = params.get('width')
+    height_override = params.get('height')
+    megapixels = float(params.get('megapixels', 1))
+    upscale_scale = float(params.get('upscale_scale', 1.5))
     img_0 = ctx.stage_input(ref_images[0], 'images', 0) if len(ref_images) > 0 else None
 
     n144 = (fps,)
@@ -88,11 +114,13 @@ def run(ctx, params, refs):
         width=n143[0],
         height=n143[1],
         mode='megapixels',
-        megapixels=1,
+        megapixels=megapixels,
         multiple=2,
         long_edge=1152,
         align=32,
     )
+    target_w = width_override if width_override is not None else n153[0]
+    target_h = height_override if height_override is not None else n153[1]
     n135 = (seconds,)
     args = {
         'expression': 'max(5, round(a * b)) + (5 - (max(5, round(a * b)) % 17)) % 17',
@@ -113,8 +141,8 @@ def run(ctx, params, refs):
     )
     args = {
         'prompt': prompt,
-        'width': n153[0],
-        'height': n153[1],
+        'width': target_w,
+        'height': target_h,
         'length': n134[1],
         'clip': n130[0],
         'vae': n121[0],
@@ -185,7 +213,7 @@ def run(ctx, params, refs):
     args = {
         'model_name': 'minimax_h3_latent_upscaler_3d_fp16.safetensors',
         'mode': 'scale by multiplier',
-        'mode.scale': 1.5,
+        'mode.scale': upscale_scale,
         'align': 32,
         'device': 'cuda',
         'precision': 'fp16',
