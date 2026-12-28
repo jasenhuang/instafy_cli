@@ -37,7 +37,7 @@ instafy colab describe pony/pony_t2i.json
 ```bash
 instafy colab workflows
 instafy colab describe pony/pony_t2i.json
-instafy colab import qwen/qwen_image_2_1_t2i                          # 将本地 workflows/ 中已同步的工作流转为 scripts/*.py
+instafy compile qwen/qwen_image_2_1_t2i                               # 将本地 workflows/ 中已同步的工作流编译为 scripts/*.py
 instafy pack examples/pony/pony_t2i.json -o task.zip
 instafy colab run task.zip --gpu T4 --dry-run
 instafy colab run task.zip --gpu T4

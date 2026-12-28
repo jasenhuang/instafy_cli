@@ -33,7 +33,8 @@ instafy run wan/wan_animate2_v2v --ref ./first.png --ref-video ./pose.mp4 -p "�
 instafy workflows            # 按远端目录列出工作流及可调参数
 instafy run zimage_turbo_t2i -p "雪夜小木屋" --steps 6 --json
 
-# 从 task.json 离线打包（解析工作流与依赖素材，内置零依赖 run.py）
+# 编译本地已同步工作流为 scripts/*.py，并从 task.json 统一打包（novel 与 Colab 通用）
+instafy compile qwen/qwen_image_2_1_t2i
 instafy pack ./my-task.json -o ./my-task.zip
 instafy pack ./my-task.json -o ./my-task-data.zip --no-runner   # 仅输出纯数据包
 ```

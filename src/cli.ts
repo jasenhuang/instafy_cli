@@ -3,6 +3,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ComfyClient, ComfyError, assertSuccess, collectOutputs, type HistoryEntry, type QueueState } from "./client.js";
 import { COLAB_HELP, ColabUsageError, runColabCli } from "./colab.js";
+import { compileWorkflow } from "./compile.js";
 import {
   applyDirectorInputs,
   directorTaskKey,
@@ -104,6 +105,7 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   instafy image [选项] [提示词]     生成图片
   instafy video [选项] [提示词]     生成视频
   instafy run <工作流> [选项]       指定工作流生成（名称或相对路径）
+  instafy compile <工作流> [选项]   将本地 workflows/ 中已同步的工作流编译为 scripts/*.py
   instafy pack <task.json> [选项]   解析 task.json，将工作流与依赖素材打包为可独立运行的 ZIP
   instafy workflows                列出可用工作流
   instafy status <任务id> [--wait]  按 prompt_id 查询进度（--wait 等完成并下载结果）
@@ -129,6 +131,11 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   -a, --async               提交后立即返回任务 id，不等结果
       --json                以 JSON 打印结果
   -h, --help                显示帮助
+
+compile 选项（将本地已同步的 workflows/*.json 编译成 scripts/*.py）:
+  instafy compile <工作流> [--force] [--dry-run]
+      --force               覆盖已存在的同名脚本
+      --dry-run             只预览编译结果与依赖检测，不写文件
 
 pack 选项（解析 task.json，将 scripts/ 对应工作流与依赖素材打包为统一 ZIP）:
   instafy pack <task.json> [-o out.zip] [--no-runner] [--json]
@@ -169,6 +176,7 @@ sync 选项:
   instafy image --ref ./me.jpg "换成东京夜景背景"
   instafy video --prompt "海边日落，镜头缓慢推进" --seconds 5
   instafy video -rv ./pose.mp4 -ra ./bgm.mp3 --ref ./first.png "镜头跟随人物"
+  instafy compile qwen/qwen_image_2_1_t2i
   instafy pack ./my-task.json -o ./my-task.zip
   instafy video -p "海边日落" -a            # 提交即返回任务 id
   instafy status 3f1c0d2e --wait          # 轮询到底并下载结果
@@ -551,6 +559,38 @@ async function reportStatus(opts: Options): Promise<void> {
   emitDone(promptId, await downloadOutputs(client, done, outDir, true), opts, elapsedMs);
 }
 
+async function runCompile(opts: Options): Promise<void> {
+  const source = opts.positional[0];
+  if (!source) {
+    throw new UsageError("用法: instafy compile <工作流> [--force] [--dry-run]");
+  }
+  const res = compileWorkflow(source, { force: opts.force, dryRun: opts.dryRun });
+  process.stdout.write(
+    JSON.stringify(
+      {
+        workflow: res.workflow,
+        script: res.scriptPath,
+        written: !opts.dryRun,
+        params: res.params,
+        references: res.references,
+        models: res.models,
+        missing_models_in_sources: res.missingModels,
+        plugins: res.plugins,
+        warnings: res.warnings,
+      },
+      null,
+      2,
+    ) + "\n",
+  );
+  if (res.missingModels.length > 0) {
+    log(
+      `提示：以下模型尚未在 colab/sources.json 中登记，请补齐 bytes/sha256/sources 后再打包运行：\n` +
+        res.missingModels.map((m) => `  - ${m}`).join("\n"),
+    );
+  }
+  for (const w of res.warnings) log(`警告：${w}`);
+}
+
 async function runPack(opts: Options): Promise<void> {
   const taskFile = opts.positional[0];
   if (!taskFile) {
@@ -676,6 +716,8 @@ async function main(): Promise<void> {
       if (!spec) throw new UsageError("用法: instafy run <工作流> [选项]");
       return generate(undefined, opts, spec);
     }
+    case "compile":
+      return runCompile(opts);
     case "pack":
       return runPack(opts);
     case "workflows":
@@ -686,7 +728,7 @@ async function main(): Promise<void> {
       return runSync(opts);
     default:
       throw new UsageError(
-        `未知命令 "${opts.command}"，可用: image / video / run / pack / workflows / status / sync / colab`,
+        `未知命令 "${opts.command}"，可用: image / video / run / compile / pack / workflows / status / sync / colab`,
       );
   }
 }

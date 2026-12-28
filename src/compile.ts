@@ -1,12 +1,13 @@
 /**
- * Convert a synced local `instafy` workflow under `workflows/` into a self-describing
- * Python workflow script (`scripts/<group>/<name>.py`) containing `NAME`, `SPEC`,
+ * Compile a synced local `instafy` workflow under `workflows/` into a self-describing
+ * executable Python script (`scripts/<group>/<name>.py`) containing `NAME`, `SPEC`,
  * and `def run(ctx, params, refs):`.
  */
 import fs from "node:fs";
 import path from "node:path";
 import type { PromptGraph, PromptNode } from "./client.js";
 import {
+  DEFAULT_COLAB_DIR,
   DEFAULT_SCRIPTS_DIR,
   parseWorkflowScript,
   pathIn,
@@ -66,9 +67,9 @@ const KNOWN_NODE_PLUGINS: Record<string, string> = {
 const SCALAR_PARAM_KEYS = ["width", "height", "seed", "steps", "cfg", "seconds", "fps"] as const;
 type ScalarParamKey = (typeof SCALAR_PARAM_KEYS)[number];
 
-export interface ImportWorkflowOptions {
+export interface CompileWorkflowOptions {
   /** Colab directory containing `sources.json` (defaults to package `colab/`). */
-  colabDir: string;
+  colabDir?: string;
   /** Target scripts directory (defaults to package `scripts/`). */
   scriptsDir?: string;
   /** Overwrite an existing `.py` workflow file. */
@@ -77,7 +78,7 @@ export interface ImportWorkflowOptions {
   dryRun?: boolean;
 }
 
-export interface ImportWorkflowResult {
+export interface CompileWorkflowResult {
   workflow: string;
   scriptPath: string;
   scriptRel: string;
@@ -295,13 +296,14 @@ function detectModelsAndPlugins(
 }
 
 /**
- * Convert a synced local workflow under `workflows/` into a self-describing
+ * Compile a synced local workflow under `workflows/` into a self-describing
  * Python workflow script (`scripts/<source>.py`).
  */
-export function importColabWorkflow(sourceSpec: string, opts: ImportWorkflowOptions): ImportWorkflowResult {
+export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions = {}): CompileWorkflowResult {
   const { graph, bindings, workflowName } = loadSyncedWorkflow(sourceSpec);
   const warnings: string[] = [];
   const scriptRel = workflowName.replace(/\.json$/i, ".py");
+  const colabDir = opts.colabDir ?? DEFAULT_COLAB_DIR;
   const scriptsRoot = opts.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
   const scriptPath = pathIn(scriptsRoot, scriptRel);
 
@@ -309,7 +311,7 @@ export function importColabWorkflow(sourceSpec: string, opts: ImportWorkflowOpti
     throw new Error(`目标脚本已存在: ${scriptPath}（加 --force 可覆盖）`);
   }
 
-  const sourcesPath = path.join(opts.colabDir, "sources.json");
+  const sourcesPath = path.join(colabDir, "sources.json");
   const sourcesCfg: SourcesConfig = fs.existsSync(sourcesPath)
     ? (JSON.parse(fs.readFileSync(sourcesPath, "utf8")) as SourcesConfig)
     : { schema_version: 1, core: {}, plugins: {}, models: {}, workflows: {} };

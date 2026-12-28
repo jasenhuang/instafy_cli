@@ -7,7 +7,6 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { importColabWorkflow } from "./colab-import.js";
 import {
   DEFAULT_COLAB_DIR,
   DEFAULT_SCRIPTS_DIR,
@@ -380,18 +379,13 @@ export function executePackages(
 export const COLAB_HELP = `instafy colab — 在 Colab 上执行统一任务包（CPU 预检 + GPU 批处理）
 
 说明:
-  工作流脚本统一放在 scripts/，打包统一使用 instafy pack <task.json>；
+  工作流脚本统一放在 scripts/（用 instafy compile 从 workflows/ 编译），打包统一使用 instafy pack <task.json>；
   同一份 ZIP 既可解压到 novel 机器直接运行 python3 run.py，也可直接交给 instafy colab run。
 
 用法:
   instafy colab workflows                    列出所有可用 script 工作流（scripts/）
   instafy colab describe <工作流>            查看工作流支持的参数和参考素材数量
-  instafy colab import <工作流> [选项]       将本地 workflows/ 中已同步的工作流转为 scripts/*.py
   instafy colab run <zip...> [选项]          CPU 校验 Drive 缓存后申请 GPU 批量执行
-
-import 选项:
-  --force                      覆盖已存在的同名脚本
-  --dry-run                    只预览转换结果与依赖检测，不写文件
 
 run 选项:
   --gpu <T4|L4|G4|A100|H100>   GPU 型号（默认 T4）
@@ -404,7 +398,7 @@ run 选项:
 示例:
   instafy colab workflows
   instafy colab describe pony/pony_t2i.json
-  instafy colab import qwen/qwen_image_2_1_t2i
+  instafy compile qwen/qwen_image_2_1_t2i
   instafy pack examples/pony/pony_t2i.json -o /tmp/task.zip
   instafy colab run /tmp/task.zip --gpu T4 --dry-run
   instafy colab run /tmp/task.zip --gpu T4
@@ -478,57 +472,7 @@ export async function runColabCli(
     return;
   }
 
-  if (sub === "import") {
-    let source: string | undefined;
-    let force = false;
-    let dryRun = false;
-    for (let i = 0; i < rest.length; i++) {
-      const token = rest[i];
-      if (token === "--force") {
-        force = true;
-      } else if (token === "--dry-run") {
-        dryRun = true;
-      } else if (token.startsWith("-")) {
-        throw new ColabUsageError(`未知选项: ${token}`);
-      } else if (!source) {
-        source = token;
-      } else {
-        throw new ColabUsageError(`多余的参数: ${token}`);
-      }
-    }
-    if (!source) {
-      throw new ColabUsageError("用法: instafy colab import <工作流> [--force] [--dry-run]");
-    }
-    const res = importColabWorkflow(source, { colabDir, scriptsDir, force, dryRun });
-    process.stdout.write(
-      JSON.stringify(
-        {
-          workflow: res.workflow,
-          script: res.scriptPath,
-          written: !dryRun,
-          params: res.params,
-          references: res.references,
-          models: res.models,
-          missing_models_in_sources: res.missingModels,
-          plugins: res.plugins,
-          warnings: res.warnings,
-        },
-        null,
-        2,
-      ) + "\n",
-    );
-    if (res.missingModels.length > 0) {
-      process.stderr.write(
-        `提示：以下模型尚未在 colab/sources.json 中登记，请补齐 bytes/sha256/sources 后再打包运行：\n` +
-          res.missingModels.map((m) => `  - ${m}`).join("\n") +
-          "\n",
-      );
-    }
-    for (const w of res.warnings) {
-      process.stderr.write(`警告：${w}\n`);
-    }
-    return;
-  }
-
-  throw new ColabUsageError(`未知 colab 子命令 "${sub}"，可用: workflows / describe / import / run（打包请统一用 instafy pack）`);
+  throw new ColabUsageError(
+    `未知 colab 子命令 "${sub}"，可用: workflows / describe / run（编译脚本请用 instafy compile，打包请用 instafy pack）`,
+  );
 }

@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import zlib from "node:zlib";
-import { importColabWorkflow } from "../dist/colab-import.js";
+import { compileWorkflow } from "../dist/compile.js";
 import {
   DEFAULT_COLAB_DIR,
   DEFAULT_SCRIPTS_DIR,
@@ -128,8 +128,9 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.throws(() => pack("bad-steps", { params: { steps: 1.5 } }), /integer/);
     assert.throws(() => pack("bad-prompt", { prompt: "   " }), /non-empty prompt/);
 
-    // `instafy colab pack` was unified into `instafy pack`
+    // `instafy colab pack` / `import` were promoted to top-level `instafy pack` / `instafy compile`
     await assert.rejects(() => runColabCli(["pack", "foo.json"]), /instafy pack/);
+    await assert.rejects(() => runColabCli(["import", "foo"]), /instafy compile/);
 
     // No stale zip left behind on failure
     assert.equal(fs.existsSync(path.join(tmp, "bad-width.zip")), false);
@@ -433,14 +434,14 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.notEqual(after.workflows["pony/pony_t2i.json"].script_sha256, oldSha);
   });
 
-  it("imports a synced local workflow into scripts/ as a self-describing .py script that runs and packs cleanly", () => {
-    const tempColab = path.join(tmp, "colab-import");
-    const tempScripts = path.join(tmp, "scripts-import");
+  it("compiles a synced local workflow into scripts/ as a self-describing .py script that runs and packs cleanly", () => {
+    const tempColab = path.join(tmp, "colab-compile");
+    const tempScripts = path.join(tmp, "scripts-compile");
     fs.mkdirSync(tempScripts, { recursive: true });
     fs.cpSync(path.join(DEFAULT_COLAB_DIR, "sources.json"), path.join(tempColab, "sources.json"));
 
     // Dry-run does not write to disk
-    const dry = importColabWorkflow("qwen/qwen_image_2_1_image_edit", {
+    const dry = compileWorkflow("qwen/qwen_image_2_1_image_edit", {
       colabDir: tempColab,
       scriptsDir: tempScripts,
       dryRun: true,
@@ -452,8 +453,8 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(dry.references.images.min, 0);
     assert.ok(dry.references.images.max >= 1);
 
-    // Real import writes valid Python script auto-discovered by loadColabCatalog
-    const res = importColabWorkflow("qwen/qwen_image_2_1_image_edit", {
+    // Real compile writes valid Python script auto-discovered by loadColabCatalog
+    const res = compileWorkflow("qwen/qwen_image_2_1_image_edit", {
       colabDir: tempColab,
       scriptsDir: tempScripts,
     });
@@ -461,10 +462,10 @@ describe("Colab TS script-mode packaging and orchestration", () => {
 
     // Refuses overwrite without --force, allows with --force
     assert.throws(
-      () => importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, scriptsDir: tempScripts }),
+      () => compileWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, scriptsDir: tempScripts }),
       /已存在/,
     );
-    importColabWorkflow("qwen/qwen_image_2_1_image_edit", {
+    compileWorkflow("qwen/qwen_image_2_1_image_edit", {
       colabDir: tempColab,
       scriptsDir: tempScripts,
       force: true,
@@ -472,7 +473,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
 
     // Unknown workflow throws clear error
     assert.throws(
-      () => importColabWorkflow("nonexistent_workflow_xyz", { colabDir: tempColab, scriptsDir: tempScripts }),
+      () => compileWorkflow("nonexistent_workflow_xyz", { colabDir: tempColab, scriptsDir: tempScripts }),
       /找不到工作流/,
     );
 
