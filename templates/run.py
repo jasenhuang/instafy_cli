@@ -139,11 +139,48 @@ class ScriptContext:
         try:
             from server import PromptServer
             if getattr(PromptServer, 'instance', None) is None:
+                class _DummyRoutes:
+                    def _reg(self, *args, **kwargs):
+                        return lambda fn: fn
+                    get = post = put = delete = patch = head = options = route = static = view = _reg
+
+                class _DummyRouter:
+                    frozen = False
+                    def _noop(self, *args, **kwargs):
+                        return None
+                    add_get = add_post = add_put = add_delete = add_route = add_routes = add_static = _noop
+
+                class _DummyApp:
+                    def __init__(self):
+                        self.router = _DummyRouter()
+                    def add_routes(self, *args, **kwargs):
+                        return None
+
+                class _DummyPromptQueue:
+                    def __init__(self):
+                        self.currently_running = {}
+                        self.queue = []
+                    def get_current_queue(self):
+                        return ([], [])
+
+                class _DummyNodeReplaceManager:
+                    def register(self, *args, **kwargs):
+                        return None
+
                 class _DummyPromptServer:
+                    def __init__(self):
+                        self.routes = _DummyRoutes()
+                        self.app = _DummyApp()
+                        self.prompt_queue = _DummyPromptQueue()
+                        self.node_replace_manager = _DummyNodeReplaceManager()
+                        self.client_id = None
                     def send_sync(self, *args, **kwargs):
                         return None
                     def queue_updated(self, *args, **kwargs):
                         return None
+                    def add_on_prompt_handler(self, *args, **kwargs):
+                        return None
+
                 PromptServer.instance = _DummyPromptServer()
         except Exception:
             pass
