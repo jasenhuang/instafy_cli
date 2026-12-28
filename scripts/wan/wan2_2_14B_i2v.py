@@ -69,29 +69,8 @@ def run(ctx, params, refs):
     n177 = (10,)
     n184 = (2,)
     n187 = (n184[0],) if n172[0] else (n177[0],)
-    n175 = ctx.call_node(
-        'UNETLoader',
-        unet_name='wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors',
-        weight_dtype='default',
-    )
-    n200 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='wan2.2_t2v_doggy_style_low_14b.safetensors',
-        strength_model=1,
-        model=n175[0],
-    )
-    n179 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='wan2.2_lightning_i2v_a14b_4steps_lora_low_fp16.safetensors',
-        strength_model=1.0000000000000002,
-        model=n200[0],
-    )
-    n191 = (n179[0],) if n172[0] else (n200[0],)
-    n190 = ctx.call_node(
-        'ModelSamplingSD3',
-        shift=5.000000000000001,
-        model=n191[0],
-    )
+
+    # Stage 1: Encode text & start image, then release UMT5 CLIP before loading 14B UNets
     n97 = None
     if img_0 is not None:
         n97 = ctx.call_node(
@@ -153,6 +132,10 @@ def run(ctx, params, refs):
     if n97 is not None:
         args['start_image'] = n97[0]
     n165 = ctx.call_node('WanImageToVideo', **args)
+    del n174, n171, n168, n97
+    ctx.clear_vram()
+
+    # Stage 2: High-noise 14B UNet only -> sample -> unload before loading low-noise 14B UNet
     n176 = ctx.call_node(
         'UNETLoader',
         unet_name='wan2.2_i2v_high_noise_14B_fp8_scaled.safetensors',
@@ -192,6 +175,33 @@ def run(ctx, params, refs):
         negative=n165[1],
         latent_image=n165[2],
     )
+    del n176, n199, n180, n186, n167
+    ctx.clear_vram()
+
+    # Stage 3: Low-noise 14B UNet only -> sample -> unload before VAE decode
+    n175 = ctx.call_node(
+        'UNETLoader',
+        unet_name='wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors',
+        weight_dtype='default',
+    )
+    n200 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='wan2.2_t2v_doggy_style_low_14b.safetensors',
+        strength_model=1,
+        model=n175[0],
+    )
+    n179 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='wan2.2_lightning_i2v_a14b_4steps_lora_low_fp16.safetensors',
+        strength_model=1.0000000000000002,
+        model=n200[0],
+    )
+    n191 = (n179[0],) if n172[0] else (n200[0],)
+    n190 = ctx.call_node(
+        'ModelSamplingSD3',
+        shift=5.000000000000001,
+        model=n191[0],
+    )
     n182 = ctx.call_node(
         'KSamplerAdvanced',
         add_noise='disable',
@@ -208,11 +218,12 @@ def run(ctx, params, refs):
         negative=n165[1],
         latent_image=n181[0],
     )
-    n170 = ctx.call_node(
-        'VAEDecode',
-        samples=n182[0],
-        vae=n173[0],
-    )
+    del n175, n200, n179, n191, n190, n181, n165
+    ctx.clear_vram()
+
+    # Stage 4: VAE decode (with OOM tiled fallback) + video mux
+    n170 = ctx.vae_decode(n182[0], n173[0])
+    del n182, n173
     n166 = ctx.call_node(
         'CreateVideo',
         fps=n193[0],
@@ -222,8 +233,9 @@ def run(ctx, params, refs):
         codec='none',
         images=n170[0],
     )
+    del n170
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'auto',
         'format.codec': 'auto',
         'codec': 'auto',

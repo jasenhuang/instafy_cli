@@ -8,11 +8,13 @@ import zlib from "node:zlib";
 import { importColabWorkflow } from "../dist/colab-import.js";
 import {
   DEFAULT_COLAB_DIR,
+  DEFAULT_SCRIPTS_DIR,
   DRIVE,
   buildRemoteWrapper,
   describeColabWorkflow,
   executePackages,
   loadColabCatalog,
+  runColabCli,
   type ColabRunner,
 } from "../dist/colab.js";
 import {
@@ -43,7 +45,7 @@ const PNG = Buffer.concat([
   pngChunk("IEND", Buffer.alloc(0)),
 ]);
 
-const WORKFLOWS_DIR = path.join(DEFAULT_COLAB_DIR, "workflows");
+const SCRIPTS_DIR = DEFAULT_SCRIPTS_DIR;
 
 describe("Colab TS script-mode packaging and orchestration", () => {
   let tmp: string;
@@ -52,14 +54,14 @@ describe("Colab TS script-mode packaging and orchestration", () => {
 
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "instafy-colab-test-"));
-    [cfg, scripts] = loadColabCatalog(DEFAULT_COLAB_DIR);
+    [cfg, scripts] = loadColabCatalog(DEFAULT_COLAB_DIR, SCRIPTS_DIR);
   });
 
   afterEach(() => {
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 
-  function pack(taskId = "task-1", changes: Record<string, unknown> = {}): string {
+  function pack(taskId = "task-1", changes: Record<string, unknown> = {}, includeRunner = true): string {
     const task: Record<string, unknown> = {
       id: taskId,
       workflow: "pony/pony_t2i.json",
@@ -72,27 +74,35 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     const source = path.join(tmp, `${taskId}.json`);
     const output = path.join(tmp, `${taskId}.zip`);
     fs.writeFileSync(source, JSON.stringify(task));
-    packTask(source, output, WORKFLOWS_DIR, cfg, scripts);
+    packTask(source, output, SCRIPTS_DIR, cfg, scripts, { includeRunner });
     return output;
   }
 
-  it("packs and verifies Pony script task without graph.json, readable by Python task_package.py", () => {
+  it("packs and verifies unified Pony script task (with and without run.py), readable by Python task_package.py", () => {
     const archive = pack("pony-1", { params: { seed: 99, width: 512, height: 768, steps: 20, cfg: 6 } });
     const zip = readZip(archive);
     assert.deepEqual(
       new Set(zip.entries.map((e) => e.name)),
-      new Set(["task.json", "sources.json", "manifest.json"]),
+      new Set(["task.json", "sources.json", "manifest.json", "run.py", "workflow.py"]),
     );
     const data = loadPackage(archive);
     assert.equal(data.task.execution, "script");
-    assert.equal(data.task.script, "workflows/pony/pony_t2i.py");
+    assert.equal(data.task.script, "scripts/pony/pony_t2i.py");
     assert.equal(data.task.params.seed, 99);
     assert.equal(data.graph, undefined);
     assert.deepEqual(Object.keys(data.sources.models).sort(), [
       "checkpoints/YouR_Asian_GF_V4.safetensors",
       "vae/sdxl_vae.safetensors",
     ]);
-    verifyLocal(archive, WORKFLOWS_DIR, cfg, scripts);
+    verifyLocal(archive, SCRIPTS_DIR, cfg, scripts);
+
+    // Pure-data (--no-runner) mode also passes identically
+    const pureArchive = pack("pony-pure", { params: { seed: 99 } }, false);
+    assert.deepEqual(
+      new Set(readZip(pureArchive).entries.map((e) => e.name)),
+      new Set(["task.json", "sources.json", "manifest.json"]),
+    );
+    verifyLocal(pureArchive, SCRIPTS_DIR, cfg, scripts);
 
     const pyCheck = spawnSync(
       "python3",
@@ -108,8 +118,8 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(pyCheck.status, 0, pyCheck.stderr);
   });
 
-  it("rejects graph execution mode, invalid params, unknown workflow, credentials, and tampered scripts", () => {
-    assert.throws(() => pack("bad-mode", { execution: "graph" }), /only supports script/);
+  it("rejects graph execution mode, invalid params, unknown workflow, credentials, and tampered scripts", async () => {
+    assert.throws(() => pack("bad-mode", { execution: "graph" }), /Only script execution mode/);
     assert.throws(() => pack("bad-wf", { workflow: "unknown.json" }), /Unknown workflow/);
     assert.throws(() => pack("bad-cred", { api_key: "secret" }), /credentials/);
     assert.throws(() => pack("bad-id", { id: "../bad" }), /Task id/);
@@ -118,6 +128,9 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.throws(() => pack("bad-steps", { params: { steps: 1.5 } }), /integer/);
     assert.throws(() => pack("bad-prompt", { prompt: "   " }), /non-empty prompt/);
 
+    // `instafy colab pack` was unified into `instafy pack`
+    await assert.rejects(() => runColabCli(["pack", "foo.json"]), /instafy pack/);
+
     // No stale zip left behind on failure
     assert.equal(fs.existsSync(path.join(tmp, "bad-width.zip")), false);
 
@@ -125,7 +138,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     const archive = pack("ok-script");
     const tampered = structuredClone(scripts);
     tampered.workflows["pony/pony_t2i.json"].script_sha256 = "0".repeat(64);
-    assert.throws(() => verifyLocal(archive, WORKFLOWS_DIR, cfg, tampered), /trusted catalog/);
+    assert.throws(() => verifyLocal(archive, SCRIPTS_DIR, cfg, tampered), /trusted catalog/);
   });
 
   it("normalizes media paths, extracts cleanly, and passes Python task_package.py check", () => {
@@ -144,7 +157,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     const unpacked = path.join(tmp, "unpacked");
     loadPackage(archive, unpacked);
     assert.deepEqual(fs.readFileSync(path.join(unpacked, "inputs/images/01.png")), PNG);
-    verifyLocal(archive, WORKFLOWS_DIR, cfg, scripts);
+    verifyLocal(archive, SCRIPTS_DIR, cfg, scripts);
 
     const pyCheck = spawnSync(
       "python3",
@@ -180,7 +193,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     const files = new Map(zip.entries.map((e) => [e.name, zip.readEntry(e)]));
 
     const t = JSON.parse(files.get("task.json")!.toString("utf8"));
-    t.script = "workflows/other.py";
+    t.script = "scripts/other.py";
     const tamperedTask = jsonBytes(t);
     const manifest = JSON.parse(files.get("manifest.json")!.toString("utf8"));
     manifest.files["task.json"] = { bytes: tamperedTask.length, sha256: digestBuffer(tamperedTask) };
@@ -189,9 +202,11 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     writeStoredZip(changed, [
       { name: "task.json", data: tamperedTask },
       { name: "sources.json", data: files.get("sources.json")! },
+      { name: "run.py", data: files.get("run.py")! },
+      { name: "workflow.py", data: files.get("workflow.py")! },
       { name: "manifest.json", data: jsonBytes(manifest) },
     ]);
-    assert.throws(() => verifyLocal(changed, WORKFLOWS_DIR, cfg, scripts), /trusted catalog/);
+    assert.throws(() => verifyLocal(changed, SCRIPTS_DIR, cfg, scripts), /trusted catalog/);
 
     const badTraversal = path.join(tmp, "traversal.zip");
     writeStoredZip(badTraversal, [{ name: "../escape", data: Buffer.from("x") }]);
@@ -214,18 +229,18 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(Object.keys(scripts.workflows).length, 19);
     const desc = describeColabWorkflow("pony/pony_t2i.json");
     assert.equal(desc.execution, "script");
-    assert.equal(desc.script, "workflows/pony/pony_t2i.py");
+    assert.equal(desc.script, "scripts/pony/pony_t2i.py");
     assert.equal(desc.negative_prompt, true);
     assert.deepEqual(desc.params, ["cfg", "height", "seed", "steps", "width"]);
 
     const aioDesc = describeColabWorkflow("minimax_h3/minimax_h3_singularity_aio.json");
     assert.equal(aioDesc.execution, "script");
-    assert.equal(aioDesc.script, "workflows/minimax_h3/minimax_h3_singularity_aio.py");
+    assert.equal(aioDesc.script, "scripts/minimax_h3/minimax_h3_singularity_aio.py");
     assert.deepEqual(aioDesc.references, { images: { min: 0, max: 9 }, videos: { min: 1, max: 3 } });
 
     const icDesc = describeColabWorkflow("minimax_h3/minimax_h3_singularity_ic.json");
     assert.equal(icDesc.execution, "script");
-    assert.equal(icDesc.script, "workflows/minimax_h3/minimax_h3_singularity_ic.py");
+    assert.equal(icDesc.script, "scripts/minimax_h3/minimax_h3_singularity_ic.py");
     assert.deepEqual(icDesc.references, { images: { min: 0, max: 9 }, videos: { min: 1, max: 3 } });
   });
 
@@ -244,7 +259,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(aioData.task.execution, "script");
     assert.equal(Object.keys(aioData.sources.models).length, 11);
     assert.deepEqual(Object.keys(aioData.sources.plugins).sort(), ["ComfyUI_MiniMaxH3_Director"]);
-    verifyLocal(aioArchive, WORKFLOWS_DIR, cfg, scripts);
+    verifyLocal(aioArchive, SCRIPTS_DIR, cfg, scripts);
 
     const icArchive = pack("singularity-ic-1", {
       workflow: "minimax_h3/minimax_h3_singularity_ic.json",
@@ -270,7 +285,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
       "ComfyUI-OpenH3Regenerate2KIC",
       "ComfyUI_MiniMaxH3_Director",
     ]);
-    verifyLocal(icArchive, WORKFLOWS_DIR, cfg, scripts);
+    verifyLocal(icArchive, SCRIPTS_DIR, cfg, scripts);
 
     assert.throws(
       () =>
@@ -393,7 +408,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
           { colab: fakeColab, catalog: () => [cfg, scripts] },
         );
         assert.equal(result?.tasks?.length, 2);
-        assert.ok(calls.some((a) => a[0] === "upload" && a[a.length - 1].endsWith("/workflows/pony/pony_t2i.py")));
+        assert.ok(calls.some((a) => a[0] === "upload" && a[a.length - 1].endsWith("/scripts/pony/pony_t2i.py")));
       }
       assert.equal(calls.filter((a) => a.includes("--gpu")).length, 1);
       assert.equal(calls.some((a) => a[0] === "stop" && a[a.length - 1].startsWith("task-gpu-")), true);
@@ -401,29 +416,35 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     }
   });
 
-  it("auto-discovers workflow scripts and computes live SHA-256 without a central catalog file", () => {
+  it("auto-discovers workflow scripts in scripts/ and computes live SHA-256 without a central catalog file", () => {
     assert.equal(fs.existsSync(path.join(DEFAULT_COLAB_DIR, "script_catalog.json")), false);
     const tempColab = path.join(tmp, "colab");
+    const tempScripts = path.join(tmp, "scripts");
     fs.cpSync(path.join(DEFAULT_COLAB_DIR, "sources.json"), path.join(tempColab, "sources.json"));
-    fs.cpSync(WORKFLOWS_DIR, path.join(tempColab, "workflows"), { recursive: true });
+    fs.cpSync(SCRIPTS_DIR, tempScripts, { recursive: true });
 
-    const [, before] = loadColabCatalog(tempColab);
+    const [, before] = loadColabCatalog(tempColab, tempScripts);
     assert.equal(Object.keys(before.workflows).length, 19);
     const oldSha = before.workflows["pony/pony_t2i.json"].script_sha256;
 
-    const ponyPy = path.join(tempColab, "workflows", "pony", "pony_t2i.py");
+    const ponyPy = path.join(tempScripts, "pony", "pony_t2i.py");
     fs.appendFileSync(ponyPy, "\n# edit\n");
-    const [, after] = loadColabCatalog(tempColab);
+    const [, after] = loadColabCatalog(tempColab, tempScripts);
     assert.notEqual(after.workflows["pony/pony_t2i.json"].script_sha256, oldSha);
   });
 
-  it("imports a synced local workflow into a self-describing .py script that runs and packs cleanly", () => {
+  it("imports a synced local workflow into scripts/ as a self-describing .py script that runs and packs cleanly", () => {
     const tempColab = path.join(tmp, "colab-import");
-    fs.mkdirSync(path.join(tempColab, "workflows"), { recursive: true });
+    const tempScripts = path.join(tmp, "scripts-import");
+    fs.mkdirSync(tempScripts, { recursive: true });
     fs.cpSync(path.join(DEFAULT_COLAB_DIR, "sources.json"), path.join(tempColab, "sources.json"));
 
     // Dry-run does not write to disk
-    const dry = importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, dryRun: true });
+    const dry = importColabWorkflow("qwen/qwen_image_2_1_image_edit", {
+      colabDir: tempColab,
+      scriptsDir: tempScripts,
+      dryRun: true,
+    });
     assert.equal(fs.existsSync(dry.scriptPath), false);
     assert.equal(dry.workflow, "qwen/qwen_image_2_1_image_edit.json");
     assert.deepEqual(dry.plugins, ["ComfyUI-GGUF"]);
@@ -432,24 +453,31 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.ok(dry.references.images.max >= 1);
 
     // Real import writes valid Python script auto-discovered by loadColabCatalog
-    const res = importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab });
+    const res = importColabWorkflow("qwen/qwen_image_2_1_image_edit", {
+      colabDir: tempColab,
+      scriptsDir: tempScripts,
+    });
     assert.equal(fs.existsSync(res.scriptPath), true);
 
     // Refuses overwrite without --force, allows with --force
     assert.throws(
-      () => importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab }),
+      () => importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, scriptsDir: tempScripts }),
       /已存在/,
     );
-    importColabWorkflow("qwen/qwen_image_2_1_image_edit", { colabDir: tempColab, force: true });
+    importColabWorkflow("qwen/qwen_image_2_1_image_edit", {
+      colabDir: tempColab,
+      scriptsDir: tempScripts,
+      force: true,
+    });
 
     // Unknown workflow throws clear error
     assert.throws(
-      () => importColabWorkflow("nonexistent_workflow_xyz", { colabDir: tempColab }),
+      () => importColabWorkflow("nonexistent_workflow_xyz", { colabDir: tempColab, scriptsDir: tempScripts }),
       /找不到工作流/,
     );
 
     // Pack & verify using the freshly imported script!
-    const [importedCfg, importedScripts] = loadColabCatalog(tempColab);
+    const [importedCfg, importedScripts] = loadColabCatalog(tempColab, tempScripts);
     assert.ok("qwen/qwen_image_2_1_image_edit.json" in importedScripts.workflows);
     const taskPath = path.join(tmp, "imp-task.json");
     fs.writeFileSync(
@@ -464,8 +492,8 @@ describe("Colab TS script-mode packaging and orchestration", () => {
       }),
     );
     const outZip = path.join(tmp, "imp-1.zip");
-    packTask(taskPath, outZip, path.join(tempColab, "workflows"), importedCfg, importedScripts);
-    verifyLocal(outZip, path.join(tempColab, "workflows"), importedCfg, importedScripts);
+    packTask(taskPath, outZip, tempScripts, importedCfg, importedScripts);
+    verifyLocal(outZip, tempScripts, importedCfg, importedScripts);
 
     // Execute generated Python run() with a mock context to verify syntax & call graph
     const pyExec = spawnSync(

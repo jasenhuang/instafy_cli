@@ -74,23 +74,7 @@ def run(ctx, params, refs):
         'RandomNoise',
         noise_seed=seed,
     )
-    n157 = ctx.call_node(
-        'UNETLoader',
-        unet_name='flux-2-klein-9b-fp8.safetensors',
-        weight_dtype='default',
-    )
-    n151 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='hina_flux2Klein9b_asianMix_v1.4.safetensors',
-        strength_model=0.75,
-        model=n157[0],
-    )
-    n152 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='MysticXXX-v7.safetensors',
-        strength_model=0.75,
-        model=n151[0],
-    )
+    # Stage 1: Encode text & reference images, then release Qwen3-8B CLIP + raw images before loading UNet
     n158 = ctx.call_node(
         'CLIPLoader',
         clip_name='qwen_3_8b_fp8mixed.safetensors',
@@ -171,6 +155,27 @@ def run(ctx, params, refs):
         conditioning=n188[0],
         latent=n185[0],
     )
+    del n158, n167, n199, n76, n189, n121, n190, n182, n185, n187, n188
+    ctx.clear_vram()
+
+    # Stage 2: Load Flux2 Klein UNet + LoRAs and sample, then release before VAE decode
+    n157 = ctx.call_node(
+        'UNETLoader',
+        unet_name='flux-2-klein-9b-fp8.safetensors',
+        weight_dtype='default',
+    )
+    n151 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='hina_flux2Klein9b_asianMix_v1.4.safetensors',
+        strength_model=0.75,
+        model=n157[0],
+    )
+    n152 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='MysticXXX-v7.safetensors',
+        strength_model=0.75,
+        model=n151[0],
+    )
     n160 = ctx.call_node(
         'CFGGuider',
         cfg=cfg,
@@ -186,8 +191,8 @@ def run(ctx, params, refs):
     n161 = ctx.call_node(
         'Flux2Scheduler',
         steps=n195[0],
-        width=1024,
-        height=1024,
+        width=width,
+        height=height,
     )
     n159 = ctx.call_node(
         'EmptyFlux2LatentImage',
@@ -203,14 +208,15 @@ def run(ctx, params, refs):
         sigmas=n161[0],
         latent_image=n159[0],
     )
-    n155 = ctx.call_node(
-        'VAEDecode',
-        samples=n154[0],
-        vae=n165[0],
-    )
+    del n157, n151, n152, n160, n153, n161, n159, n156, n184, n183
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
+    n155 = ctx.vae_decode(n154[0], n165[0])
+    del n154, n165
     n9 = ctx.call_node(
         'SaveImage',
-        filename_prefix='novel_colab/test',
+        filename_prefix=ctx.prefix or 'novel_colab/test',
         images=n155[0],
     )
     return ctx.collect_outputs()

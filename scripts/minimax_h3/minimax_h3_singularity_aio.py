@@ -508,7 +508,7 @@ def run(ctx, params, refs):
         export_source_images=False,
         export_pre_face_refine=False,
         bd_grp_perf='性能',
-        clear_vram_between_segments=False,
+        clear_vram_between_segments=True,
         clear_vram_before_refine=True,
         clear_vram_before_face_refine=False,
         model=n13[0],
@@ -520,20 +520,26 @@ def run(ctx, params, refs):
     if isinstance(n5, (list, tuple)) and len(n5) > 5 and n5[5]:
         print(n5[5], flush=True)
 
-    # RIFE v4.26 2x frame interpolation + video muxing
+    refined_images = n5[0]
+    refined_audio = n5[1]
+    refined_fps = n5[2]
+
+    # Release all Stage 1 & Stage 2 models before RIFE 2x frame interpolation
+    del n5, n1, n15, n732, n733, n13, n727, n728, n735, n734, n731, n2, n3, n4
+    ctx.clear_vram()
+
+    # RIFE v4.26 2x frame interpolation (chunked for bounded RAM/VRAM) + video muxing
     n737 = ctx.call_node(
         'FrameInterpolationModelLoader',
         model_name='rife_v4.26.safetensors',
     )
-    n738 = ctx.call_node(
-        'FrameInterpolate',
-        multiplier=2,
-        interp_model=n737[0],
-        images=n5[0],
-    )
+    interp_images = ctx.interpolate_chunked(n737[0], refined_images, multiplier=2)
+    del refined_images, n737
+    ctx.clear_vram()
+
     args = {
         'expression': 'a * 2',
-        'values.a': n5[2],
+        'values.a': refined_fps,
     }
     n739 = ctx.call_node('ComfyMathExpression', **args)
     n6 = ctx.call_node(
@@ -543,9 +549,10 @@ def run(ctx, params, refs):
         color_space='sRGB',
         chroma_subsampling='none',
         codec='none',
-        images=n738[0],
-        audio=n5[1],
+        images=interp_images,
+        audio=refined_audio,
     )
+    del interp_images
     args = {
         'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'auto',

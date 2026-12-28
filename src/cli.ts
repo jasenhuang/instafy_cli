@@ -130,10 +130,12 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
       --json                以 JSON 打印结果
   -h, --help                显示帮助
 
-pack 选项（解析 task.json 打包后手动上传到任意 ComfyUI 机器，解压运行 python3 run.py 即可）:
+pack 选项（解析 task.json，将 scripts/ 对应工作流与依赖素材打包为统一 ZIP）:
   instafy pack <task.json> [-o out.zip] [--no-runner] [--json]
+  同一份 ZIP 既可上传到 novel 解压直接运行 python3 run.py --comfy-root /root/ComfyUI，
+  也可直接传给 instafy colab run <task.zip> --gpu A100 执行。
   -o, --out <zip>           输出 .zip 路径（默认同名 .zip）
-      --no-runner           不包含 run.py，仅输出纯数据包
+      --no-runner           不包含 run.py 与 workflow.py，仅输出纯数据包
 
 status 选项:
       --wait                轮询直到完成（超时按 --timeout），完成后自动下载

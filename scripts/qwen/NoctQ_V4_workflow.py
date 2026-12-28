@@ -78,114 +78,33 @@ def run(ctx, params, refs):
 
     n22 = (steps,)
     n21 = (cfg,)
-    n1 = ctx.call_node(
-        'UNETLoader',
-        unet_name='NoctQ_V4_int8_convrot.safetensors',
-        weight_dtype='default',
-    )
+    # Stage 1: Encode text & optional reference images with Qwen3-VL 8B, then release before loading UNet
     n2 = ctx.call_node(
         'CLIPLoader',
         clip_name='qwen3vl_8b_int8_convrot.safetensors',
         type='qwen_image',
         device='default',
     )
-    n11 = None
-    if img_0 is not None:
-        n11 = ctx.call_node(
-            'LoadImage',
-            image=img_0,
-        )
-
-    n12 = None
-    if img_1 is not None:
-        n12 = ctx.call_node(
-            'LoadImage',
-            image=img_1,
-        )
-
-    n13 = None
-    if img_2 is not None:
-        n13 = ctx.call_node(
-            'LoadImage',
-            image=img_2,
-        )
-
-    n14 = None
-    if img_3 is not None:
-        n14 = ctx.call_node(
-            'LoadImage',
-            image=img_3,
-        )
-
-    n15 = None
-    if img_4 is not None:
-        n15 = ctx.call_node(
-            'LoadImage',
-            image=img_4,
-        )
-
-    n16 = None
-    if img_5 is not None:
-        n16 = ctx.call_node(
-            'LoadImage',
-            image=img_5,
-        )
-
-    n17 = None
-    if img_6 is not None:
-        n17 = ctx.call_node(
-            'LoadImage',
-            image=img_6,
-        )
-
-    n18 = None
-    if img_7 is not None:
-        n18 = ctx.call_node(
-            'LoadImage',
-            image=img_7,
-        )
-
-    n19 = None
-    if img_8 is not None:
-        n19 = ctx.call_node(
-            'LoadImage',
-            image=img_8,
-        )
-
-    n20 = None
-    if img_9 is not None:
-        n20 = ctx.call_node(
-            'LoadImage',
-            image=img_9,
-        )
-
     args = {
         'prompt': prompt,
         'negative_prompt': negative_prompt,
         'resolution': 1024,
         'clip': n2[0],
     }
-    if n11 is not None:
-        args['images.image_1'] = n11[0]
-    if n12 is not None:
-        args['images.image_2'] = n12[0]
-    if n13 is not None:
-        args['images.image_3'] = n13[0]
-    if n14 is not None:
-        args['images.image_4'] = n14[0]
-    if n15 is not None:
-        args['images.image_5'] = n15[0]
-    if n16 is not None:
-        args['images.image_6'] = n16[0]
-    if n17 is not None:
-        args['images.image_7'] = n17[0]
-    if n18 is not None:
-        args['images.image_8'] = n18[0]
-    if n19 is not None:
-        args['images.image_9'] = n19[0]
-    if n20 is not None:
-        args['images.image_10'] = n20[0]
+    staged_imgs = [img_0, img_1, img_2, img_3, img_4, img_5, img_6, img_7, img_8, img_9]
+    for idx, staged in enumerate(staged_imgs, start=1):
+        if staged is not None:
+            args[f'images.image_{idx}'] = ctx.call_node('LoadImage', image=staged)[0]
     n4 = ctx.call_node('TextEncodeQwenImage21', **args)
+    del n2, args
+    ctx.clear_vram()
+
+    # Stage 2: Load NoctQ V4 UNet and sample, then release before VAE decode
+    n1 = ctx.call_node(
+        'UNETLoader',
+        unet_name='NoctQ_V4_int8_convrot.safetensors',
+        weight_dtype='default',
+    )
     n5 = ctx.call_node(
         'EmptyLatentImage',
         width=width,
@@ -205,18 +124,19 @@ def run(ctx, params, refs):
         negative=n4[1],
         latent_image=n5[0],
     )
+    del n1, n4, n5
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
     n3 = ctx.call_node(
         'VAELoader',
         vae_name='qwen_image_2.1_vae_bf16.safetensors',
     )
-    n7 = ctx.call_node(
-        'VAEDecode',
-        samples=n6[0],
-        vae=n3[0],
-    )
+    n7 = ctx.vae_decode(n6[0], n3[0])
+    del n6, n3
     n8 = ctx.call_node(
         'SaveImage',
-        filename_prefix='novel_colab/test',
+        filename_prefix=ctx.prefix or 'novel_colab/test',
         images=n7[0],
     )
     return ctx.collect_outputs()

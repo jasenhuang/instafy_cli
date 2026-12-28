@@ -2,6 +2,7 @@
 """In-process script execution backend for Colab task packages (no HTTP server / graph)."""
 import argparse
 import asyncio
+import gc
 import hashlib
 import importlib.util
 import inspect
@@ -183,6 +184,81 @@ class ScriptContext:
         if not self.output_dir.exists():
             return []
         return sorted(path for path in self.output_dir.rglob('*') if path.is_file())
+
+    def soft_empty_cache(self):
+        try:
+            import comfy.model_management as mm
+            mm.soft_empty_cache()
+        except Exception:
+            pass
+        gc.collect()
+
+    def clear_vram(self):
+        try:
+            import comfy.model_management as mm
+            mm.unload_all_models()
+            mm.soft_empty_cache()
+        except Exception:
+            pass
+        gc.collect()
+
+    def vae_decode(self, samples, vae, tile_size=768, overlap=96, temporal_size=64, temporal_overlap=8):
+        """Decode latent with VAEDecode, falling back to VAEDecodeTiled on CUDA OOM."""
+        try:
+            return self.call_node('VAEDecode', samples=samples, vae=vae)
+        except RuntimeError as exc:
+            msg = str(exc).lower()
+            if 'outofmemory' not in type(exc).__name__.lower() and 'out of memory' not in msg:
+                raise
+            print('[workflow_runner] VAEDecode hit CUDA OOM; retrying with VAEDecodeTiled', flush=True)
+            self.soft_empty_cache()
+            return self.call_node(
+                'VAEDecodeTiled',
+                samples=samples,
+                vae=vae,
+                tile_size=tile_size,
+                overlap=overlap,
+                temporal_size=temporal_size,
+                temporal_overlap=temporal_overlap,
+            )
+
+    def interpolate_chunked(self, interp_model, images, multiplier=2, chunk_frames=64):
+        """Run FrameInterpolate in bounded frame chunks to control peak RAM/VRAM on long videos."""
+        if not (hasattr(images, 'shape') and hasattr(images, 'dtype')):
+            return self.call_node('FrameInterpolate', multiplier=multiplier, interp_model=interp_model, images=images)[0]
+        total = int(images.shape[0])
+        if total < 2 or total <= chunk_frames:
+            return self.call_node('FrameInterpolate', multiplier=multiplier, interp_model=interp_model, images=images)[0]
+
+        import torch
+        step = max(2, int(chunk_frames) - 1)
+        expected_out = (total - 1) * int(multiplier) + 1
+        out = None
+        write_pos = 0
+        start = 0
+        while start < total - 1:
+            end = min(total, start + step + 1)
+            part = self.call_node(
+                'FrameInterpolate',
+                multiplier=multiplier,
+                interp_model=interp_model,
+                images=images[start:end],
+            )[0]
+            if hasattr(part, 'detach'):
+                part = part.detach().cpu()
+            if start > 0:
+                part = part[1:]
+            if out is None:
+                out = torch.empty((expected_out, *part.shape[1:]), dtype=part.dtype, device=part.device)
+            n = int(part.shape[0])
+            out[write_pos:write_pos + n].copy_(part)
+            write_pos += n
+            del part
+            self.soft_empty_cache()
+            if end >= total:
+                break
+            start = end - 1
+        return out[:write_pos]
 
     def output_name(self, suffix='.png'):
         suffix = suffix if suffix.startswith('.') else '.' + suffix

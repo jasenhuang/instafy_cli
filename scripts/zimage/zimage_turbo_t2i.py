@@ -70,6 +70,27 @@ def run(ctx, params, refs):
 
     n472 = (steps,)
     n471 = (cfg,)
+    # Stage 1: Encode text with Qwen3-4B CLIP, then release before loading UNet
+    n99 = ctx.call_node(
+        'CLIPLoader',
+        clip_name='qwen_3_4b_fp8_mixed.safetensors',
+        type='lumina2',
+        device='default',
+    )
+    n96 = ctx.call_node(
+        'CLIPTextEncode',
+        text=prompt,
+        clip=n99[0],
+    )
+    n103 = ctx.call_node(
+        'CLIPTextEncode',
+        text=negative_prompt,
+        clip=n99[0],
+    )
+    del n99
+    ctx.clear_vram()
+
+    # Stage 2: Load Z-Image UNet + LoRAs and sample, then release before VAE decode
     n102 = ctx.call_node(
         'UNETLoader',
         unet_name='pornmasterZImage_turboV35Fp8.safetensors',
@@ -86,22 +107,6 @@ def run(ctx, params, refs):
         lora_name='zimage-girl.safetensors',
         strength_model=0.7,
         model=n106[0],
-    )
-    n99 = ctx.call_node(
-        'CLIPLoader',
-        clip_name='qwen_3_4b_fp8_mixed.safetensors',
-        type='lumina2',
-        device='default',
-    )
-    n96 = ctx.call_node(
-        'CLIPTextEncode',
-        text=prompt,
-        clip=n99[0],
-    )
-    n103 = ctx.call_node(
-        'CLIPTextEncode',
-        text=negative_prompt,
-        clip=n99[0],
     )
     n97 = ctx.call_node(
         'EmptySD3LatentImage',
@@ -122,17 +127,18 @@ def run(ctx, params, refs):
         negative=n103[0],
         latent_image=n97[0],
     )
+    del n102, n106, n142, n96, n103, n97
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
     n98 = ctx.call_node(
         'VAELoader',
         vae_name='ae.safetensors',
     )
-    n100 = ctx.call_node(
-        'VAEDecode',
-        samples=n131[0],
-        vae=n98[0],
-    )
+    n100 = ctx.vae_decode(n131[0], n98[0])
+    del n131, n98
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'png',
         'format.bit_depth': '8-bit',
         'format.input_color_space': 'sRGB',

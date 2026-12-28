@@ -72,22 +72,7 @@ def run(ctx, params, refs):
 
     n497 = (steps,)
     n498 = (cfg,)
-    n486 = ctx.call_node(
-        'UnetLoaderGGUF',
-        unet_name='qwen-image-2.1-UC-Q8_0.gguf',
-    )
-    n499 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='hina_QwenImage2.1_asianMix_v4.0-R4.safetensors',
-        strength_model=1,
-        model=n486[0],
-    )
-    n484 = ctx.call_node(
-        'QwenImage21Cache',
-        device='auto',
-        dtype='default',
-        model=n499[0],
-    )
+    # Stage 1: Encode text & reference image with Qwen3-VL 8B, then release before loading GGUF UNet
     n478 = ctx.call_node(
         'CLIPLoader',
         clip_name='qwen3vl_8b_int8_convrot.safetensors',
@@ -115,6 +100,26 @@ def run(ctx, params, refs):
     if n470 is not None:
         args['images.image_1'] = n470[0]
     n485 = ctx.call_node('TextEncodeQwenImage21', **args)
+    del n478, n470
+    ctx.clear_vram()
+
+    # Stage 2: Load Qwen Image 2.1 GGUF UNet + LoRA + Cache and sample, then release before VAE decode
+    n486 = ctx.call_node(
+        'UnetLoaderGGUF',
+        unet_name='qwen-image-2.1-UC-Q8_0.gguf',
+    )
+    n499 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='hina_QwenImage2.1_asianMix_v4.0-R4.safetensors',
+        strength_model=1,
+        model=n486[0],
+    )
+    n484 = ctx.call_node(
+        'QwenImage21Cache',
+        device='auto',
+        dtype='default',
+        model=n499[0],
+    )
     n480 = ctx.call_node(
         'EmptyLatentImage',
         width=width,
@@ -135,13 +140,14 @@ def run(ctx, params, refs):
         negative=n485[1],
         latent_image=n483[0],
     )
-    n481 = ctx.call_node(
-        'VAEDecode',
-        samples=n482[0],
-        vae=n479[0],
-    )
+    del n486, n499, n484, n480, n483, n485
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
+    n481 = ctx.vae_decode(n482[0], n479[0])
+    del n482, n479
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'png',
         'format.bit_depth': '8-bit',
         'format.input_color_space': 'sRGB',

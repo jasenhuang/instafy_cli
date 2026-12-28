@@ -10,6 +10,7 @@
   "files": [
     "dist",
     "workflows",
+    "scripts",
     "colab",
     "templates"
   ],

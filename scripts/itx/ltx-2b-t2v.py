@@ -80,10 +80,7 @@ def run(ctx, params, refs):
         'RandomNoise',
         noise_seed=seed,
     )
-    n1 = ctx.call_node(
-        'CheckpointLoaderSimple',
-        ckpt_name='ltxv-2b-0.9.6-dev-04-25.safetensors',
-    )
+    # Stage 1: Encode text with T5XXL, then release before loading LTX checkpoint
     n2 = ctx.call_node(
         'CLIPLoader',
         clip_name='t5xxl_fp8_e4m3fn.safetensors',
@@ -99,6 +96,14 @@ def run(ctx, params, refs):
         'CLIPTextEncode',
         text=negative_prompt,
         clip=n2[0],
+    )
+    del n2
+    ctx.clear_vram()
+
+    # Stage 2: Load LTX checkpoint & sample
+    n1 = ctx.call_node(
+        'CheckpointLoaderSimple',
+        ckpt_name='ltxv-2b-0.9.6-dev-04-25.safetensors',
     )
     n7 = ctx.call_node(
         'CFGGuider',
@@ -142,11 +147,13 @@ def run(ctx, params, refs):
         sigmas=n10[0],
         latent_image=n6[0],
     )
-    n12 = ctx.call_node(
-        'VAEDecode',
-        samples=n11[0],
-        vae=n1[2],
-    )
+    vae = n1[2]
+    del n4, n5, n6, n7, n8, n9, n10, n1
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + video mux
+    n12 = ctx.vae_decode(n11[0], vae)
+    del n11, vae
     n13 = ctx.call_node(
         'CreateVideo',
         fps=n17[0],
@@ -155,8 +162,9 @@ def run(ctx, params, refs):
         codec='none',
         images=n12[0],
     )
+    del n12
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'auto',
         'format.codec': 'h264',
         'format.codec.encoding': 'auto',

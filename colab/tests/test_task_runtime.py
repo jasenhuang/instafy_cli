@@ -16,6 +16,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 BASE = Path(__file__).resolve().parent.parent
+PKG_ROOT = BASE.parent
+SCRIPTS_DIR = PKG_ROOT / 'scripts'
 sys.path.insert(0, str(BASE / 'runtime'))
 import task_package as packages
 import task_runtime as runtime
@@ -35,7 +37,7 @@ PNG = (
 
 def load_script_spec(workflow_name):
     script_rel = str(Path(workflow_name).with_suffix('.py'))
-    script_path = BASE / 'workflows' / script_rel
+    script_path = SCRIPTS_DIR / script_rel
     mod_spec = importlib.util.spec_from_file_location('wf_spec', script_path)
     mod = importlib.util.module_from_spec(mod_spec)
     mod_spec.loader.exec_module(mod)
@@ -115,7 +117,7 @@ class TaskFixture(unittest.TestCase):
             'params': changes.get('params', {'seed': 42}),
             'references': norm_refs,
             'execution': 'script',
-            'script': 'workflows/' + spec['script'],
+            'script': 'scripts/' + spec['script'],
             'script_sha256': spec['script_sha256'],
         }
         sources = {
@@ -173,7 +175,7 @@ class LoaderSecurityTests(TaskFixture):
         loaded = packages.load_package(archive)
         self.assertEqual(loaded['task']['execution'], 'script')
         self.assertNotIn('graph', loaded)
-        self.assertEqual(loaded['task']['script'], 'workflows/pony/pony_t2i.py')
+        self.assertEqual(loaded['task']['script'], 'scripts/pony/pony_t2i.py')
         with zipfile.ZipFile(archive) as z:
             content = {n: z.read(n) for n in z.namelist()}
         content['graph.json'] = b'{}'
@@ -319,7 +321,7 @@ class RuntimeTests(TaskFixture):
 class ScriptGeneratedTests(unittest.TestCase):
     def test_generated_script_calls_nodes_explicitly_and_handles_optional_refs(self):
         import workflow_runner as wr
-        module_path = BASE / 'workflows' / 'qwen' / 'qwen_image_2_1_image_edit.py'
+        module_path = SCRIPTS_DIR / 'qwen' / 'qwen_image_2_1_image_edit.py'
         spec = importlib.util.spec_from_file_location('generated_qwen_edit', module_path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -375,7 +377,7 @@ class ScriptGeneratedTests(unittest.TestCase):
 
     def test_singularity_aio_script_defaults_640x1152_and_disables_refine_tiling(self):
         import workflow_runner as wr
-        module_path = BASE / 'workflows' / 'minimax_h3' / 'minimax_h3_singularity_aio.py'
+        module_path = SCRIPTS_DIR / 'minimax_h3' / 'minimax_h3_singularity_aio.py'
         spec = importlib.util.spec_from_file_location('singularity_aio', module_path)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -464,14 +466,14 @@ class ScriptGeneratedTests(unittest.TestCase):
     def test_singularity_ic_script_uses_ref2va_ic_and_chunks_long_video(self):
         import workflow_runner as wr
 
-        mod = wr.load_script(BASE, 'workflows/minimax_h3/minimax_h3_singularity_ic.py')
+        mod = wr.load_script(PKG_ROOT, 'scripts/minimax_h3/minimax_h3_singularity_ic.py')
 
         # Target resolution helper
         self.assertEqual(mod.compute_ic_target_size(640, 1152, megapixels=2.07), (1088, 1920))
         self.assertEqual(mod.compute_ic_target_size(640, 1152, megapixels=3.68), (1440, 2560))
         self.assertEqual(mod.compute_ic_target_size(640, 1152, refine_width=1440, refine_height=2560), (1440, 2560))
 
-        # Chunk planning helper (short, exact 124, long 250)
+        # Chunk planning helper (short, exact 124, long 250 with full 124f back-shifted tail)
         self.assertEqual(mod.plan_ic_chunks(80), [(0, 80, 90, 0)])
         self.assertEqual(mod.plan_ic_chunks(124), [(0, 124, 124, 0)])
         chunks_250 = mod.plan_ic_chunks(250, max_chunk_frames=124, overlap=5)
@@ -479,10 +481,10 @@ class ScriptGeneratedTests(unittest.TestCase):
         self.assertEqual(chunks_250[0][0], 0)
         self.assertEqual(chunks_250[-1][1], 250)
         for start, end, aligned, ov in chunks_250:
-            self.assertEqual((aligned - 5) % 17, 0)
-            self.assertGreaterEqual(aligned, end - start)
+            self.assertEqual(aligned, 124)
+            self.assertEqual(end - start, 124)
         stitched = mod._stitch_chunks([(list(range(s, e)), ov) for s, e, _, ov in chunks_250])
-        self.assertEqual(len(stitched), 250)
+        self.assertEqual(stitched, list(range(250)))
 
         # Full mocked run on a 200-frame video (2 IC chunks)
         calls = []
@@ -544,12 +546,13 @@ class ScriptGeneratedTests(unittest.TestCase):
         for ctype, kw in calls:
             by_type.setdefault(ctype, []).append(kw)
 
-        # No v1 DirectorRefine and no FL2VA anywhere
+        # No v1 DirectorRefine and no FL2VA anywhere; A100 VRAM cleanup enabled between segments
         self.assertNotIn('MiniMaxH3DirectorRefine', by_type)
         director = by_type['MiniMaxH3Director'][0]
         self.assertNotIn('refine', director)
         self.assertEqual(director['width'], 640)
         self.assertEqual(director['height'], 1152)
+        self.assertTrue(director['clear_vram_between_segments'])
 
         unets = [u['unet_name'] for u in by_type['UNETLoader']]
         self.assertEqual(unets, [
@@ -571,14 +574,142 @@ class ScriptGeneratedTests(unittest.TestCase):
         self.assertEqual(sol_calls[0]['start_percent'], 0.2)
         self.assertEqual(sol_calls[1]['start_percent'], 0.0)
 
-        # IC ran 2 chunks at 1088x1920 with aligned 17k+5 lengths (124 + 90) and stitched back to exact 200 frames
+        # IC ran 2 full 124f native chunks at 1088x1920 (tail shifted back, zero static padding) and stitched back to exact 200 frames
         refs = by_type['MiniMaxH3ReferenceToVideo']
         self.assertEqual(len(refs), 2)
-        self.assertEqual([(r['width'], r['height'], r['length']) for r in refs], [(1088, 1920, 124), (1088, 1920, 90)])
+        self.assertEqual([(r['width'], r['height'], r['length']) for r in refs], [(1088, 1920, 124), (1088, 1920, 124)])
         self.assertEqual(by_type['OpenH3ICSigmas'][0]['sampler'], 'up3')
         self.assertEqual(by_type['LatentUpscaleModelLoader'][0]['model_name'], 'minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors')
         self.assertEqual(len(by_type['FrameInterpolate'][0]['images']), 200)
         self.assertAlmostEqual(by_type['CreateVideo'][0]['fps'], 48.0)
+
+        # VAEDecode CUDA OOM automatically falls back to VAEDecodeTiled
+        oom_calls = []
+
+        class OomCtx:
+            def call_node(self, class_type, **kwargs):
+                oom_calls.append((class_type, kwargs))
+                if class_type == 'VAEDecode':
+                    raise RuntimeError('CUDA out of memory. Tried to allocate 2.00 GiB')
+                return ('tiled_ok',)
+
+        self.assertEqual(mod._decode_ic_latent(OomCtx(), 'lat', 'vae'), ('tiled_ok',))
+        self.assertEqual([c[0] for c in oom_calls], ['VAEDecode', 'VAEDecodeTiled'])
+        self.assertEqual(oom_calls[1][1]['tile_size'], 768)
+        self.assertEqual(oom_calls[1][1]['temporal_size'], 64)
+
+    def test_all_19_workflows_stage_vram_prefix_and_bugfixes(self):
+        import workflow_runner as wr
+
+        scripts = sorted(SCRIPTS_DIR.rglob('*.py'))
+        self.assertEqual(len(scripts), 19)
+
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            root = base / 'comfy'
+            img = base / 'ref.png'
+            img.write_bytes(PNG)
+            vid = base / 'src.mp4'
+            vid.write_bytes(b'fake-mp4')
+
+            for script_path in scripts:
+                rel = script_path.relative_to(PKG_ROOT).as_posix()
+                mod = wr.load_script(PKG_ROOT, rel)
+                spec = mod.SPEC
+                out_dir = base / 'stage' / script_path.stem
+                prefix = f'novel_colab/{script_path.stem}/run/result'
+
+                class SmokeCtx(wr.ScriptContext):
+                    def __init__(self):
+                        super().__init__(root, BASE, out_dir, prefix, mod.NAME, {'id': script_path.stem})
+                        self.events = []
+
+                    def prepare_comfy(self):
+                        return self
+
+                    def clear_vram(self):
+                        self.events.append(('clear_vram', {}))
+
+                    def soft_empty_cache(self):
+                        self.events.append(('soft_empty_cache', {}))
+
+                    def call_node(self, class_type, **inputs):
+                        self.events.append((class_type, inputs))
+                        if class_type in ('SaveImage', 'SaveImageAdvanced', 'SaveVideo', 'VHS_VideoCombine'):
+                            out_dir.mkdir(parents=True, exist_ok=True)
+                            (out_dir / 'out.bin').write_bytes(b'ok')
+                            return ({},)
+                        if class_type == 'MiniMaxH3Director':
+                            return (['f0', 'f1'], 'audio', 24.0, 2, None, 'ok', None, None)
+                        if class_type == 'ComfyMathExpression':
+                            return (48.0, 124, True)
+                        return tuple(f'{class_type}:{i}' for i in range(8))
+
+                refs = {
+                    'images': [str(img)] * spec['references']['images']['min'],
+                    'videos': [str(vid)] * spec['references']['videos']['min'],
+                }
+                params = {'prompt': 'user prompt', 'negative_prompt': 'neg prompt'}
+                if 'width' in spec['params'] and 'height' in spec['params']:
+                    params['width'] = 768
+                    params['height'] = 1280
+                ctx = SmokeCtx()
+                fake_meta = {'width': 720, 'height': 1280, 'fps': 24.0, 'duration': 5.0, 'frame_count': 120}
+                if hasattr(mod, 'probe_video_meta'):
+                    with patch.object(mod, 'probe_video_meta', return_value=fake_meta), redirect_stdout(io.StringIO()):
+                        files = mod.run(ctx, params, refs)
+                else:
+                    files = mod.run(ctx, params, refs)
+
+                self.assertEqual(len(files), 1, rel)
+                types_order = [t for t, _ in ctx.events]
+                save_calls = [inp for t, inp in ctx.events if t in ('SaveImage', 'SaveImageAdvanced', 'SaveVideo', 'VHS_VideoCombine')]
+                self.assertEqual(len(save_calls), 1, rel)
+                self.assertEqual(save_calls[0]['filename_prefix'], prefix, rel)
+
+                # Verify VRAM cleanup runs in every workflow (except singularity_ic which uses its own _clear_comfy_vram)
+                if script_path.name != 'minimax_h3_singularity_ic.py':
+                    self.assertIn('clear_vram', types_order, rel)
+
+                # Verify dual-14B Wan workflows unload high-noise UNet before loading low-noise UNet
+                if script_path.name in ('wan2_2_14B_i2v.py', 'wan2_2_14B_t2v.py'):
+                    unet_indices = [i for i, (t, _) in enumerate(ctx.events) if t == 'UNETLoader']
+                    self.assertEqual(len(unet_indices), 2, rel)
+                    between = types_order[unet_indices[0]:unet_indices[1]]
+                    self.assertIn('KSamplerAdvanced', between, rel)
+                    self.assertIn('clear_vram', between, rel)
+
+                # Verify wan_animate2_v2v bugfixes (single GetVideoComponents, no origami bird, no dead ContextWindowsManual)
+                if script_path.name == 'wan_animate2_v2v.py':
+                    self.assertEqual(types_order.count('GetVideoComponents'), 1)
+                    self.assertNotIn('ContextWindowsManual', types_order)
+                    text_prompts = [inp['text'] for t, inp in ctx.events if t == 'CLIPTextEncode']
+                    self.assertFalse(any('origami' in p.lower() for p in text_prompts))
+
+                # Verify flux2_klein_i2i passes dynamic width/height to Flux2Scheduler
+                if script_path.name == 'flux2_klein_i2i.py':
+                    sched = next(inp for t, inp in ctx.events if t == 'Flux2Scheduler')
+                    self.assertEqual((sched['width'], sched['height']), (768, 1280))
+
+                # Verify singularity_aio enables segment VRAM cleanup
+                if script_path.name == 'minimax_h3_singularity_aio.py':
+                    director = next(inp for t, inp in ctx.events if t == 'MiniMaxH3Director')
+                    self.assertTrue(director['clear_vram_between_segments'])
+
+            # Verify ScriptContext.vae_decode OOM fallback to VAEDecodeTiled
+            oom_events = []
+
+            class RunnerOomCtx(wr.ScriptContext):
+                def call_node(self, class_type, **inputs):
+                    oom_events.append((class_type, inputs))
+                    if class_type == 'VAEDecode':
+                        raise RuntimeError('CUDA out of memory')
+                    return ('tiled',)
+
+            oom_ctx = RunnerOomCtx(root, BASE, base / 'oom', 'pref', 'wf', {'id': 'oom'})
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(oom_ctx.vae_decode('lat', 'vae'), ('tiled',))
+            self.assertEqual([t for t, _ in oom_events], ['VAEDecode', 'VAEDecodeTiled'])
 
 
 class ScriptRunnerTests(unittest.TestCase):
@@ -586,8 +717,8 @@ class ScriptRunnerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             base = Path(temp)
             runtime_dir = base / 'runtime'
-            (runtime_dir / 'workflows').mkdir(parents=True)
-            script = runtime_dir / 'workflows' / 'echo.py'
+            (runtime_dir / 'scripts').mkdir(parents=True)
+            script = runtime_dir / 'scripts' / 'echo.py'
             script.write_text(
                 "from pathlib import Path\n"
                 "def run(ctx, params, refs):\n"
@@ -600,7 +731,7 @@ class ScriptRunnerTests(unittest.TestCase):
                 'schema_version': 1, 'id': 'echo-1', 'workflow': 'test/echo.json',
                 'prompt': 'hello', 'negative_prompt': 'world', 'params': {},
                 'references': {'images': [], 'videos': []}, 'execution': 'script',
-                'script': 'workflows/echo.py', 'script_sha256': sha,
+                'script': 'scripts/echo.py', 'script_sha256': sha,
             }
             package_dir = base / 'package'
             package_dir.mkdir()

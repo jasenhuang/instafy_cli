@@ -71,29 +71,6 @@ def run(ctx, params, refs):
         'RandomNoise',
         noise_seed=seed,
     )
-    n129 = ctx.call_node(
-        'UNETLoader',
-        unet_name='minimax_h3_fl2va_pruned_int8_convrot.safetensors',
-        weight_dtype='default',
-    )
-    n154 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='s3_raw_lora.safetensors',
-        strength_model=1,
-        model=n129[0],
-    )
-    n137 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='MysticXXX_MMH3-V5.safetensors',
-        strength_model=0.7,
-        model=n154[0],
-    )
-    n136 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='pika_h3_flex_fl2va_comfy_bf16.safetensors',
-        strength_model=1,
-        model=n137[0],
-    )
     n114 = None
     if img_0 is not None:
         n114 = ctx.call_node(
@@ -123,6 +100,7 @@ def run(ctx, params, refs):
         'values.b': n144[0],
     }
     n134 = ctx.call_node('ComfyMathExpression', **args)
+    # Stage 1: Encode text & reference image, then release 32B CLIP before loading 20 GiB UNet
     n130 = ctx.call_node(
         'CLIPLoader',
         clip_name='qwen3vl_32b_heretic_minimax_h3_nvfp4.safetensors',
@@ -144,6 +122,33 @@ def run(ctx, params, refs):
     if n114 is not None:
         args['first_frame'] = n114[0]
     n133 = ctx.call_node('MiniMaxH3ImageToVideo', **args)
+    del n130, n114
+    ctx.clear_vram()
+
+    # Stage 2: Load UNet + LoRAs and sample, then release before 3D upscale & VAE decode
+    n129 = ctx.call_node(
+        'UNETLoader',
+        unet_name='minimax_h3_fl2va_pruned_int8_convrot.safetensors',
+        weight_dtype='default',
+    )
+    n154 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='s3_raw_lora.safetensors',
+        strength_model=1,
+        model=n129[0],
+    )
+    n137 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='MysticXXX_MMH3-V5.safetensors',
+        strength_model=0.7,
+        model=n154[0],
+    )
+    n136 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='pika_h3_flex_fl2va_comfy_bf16.safetensors',
+        strength_model=1,
+        model=n137[0],
+    )
     n128 = ctx.call_node(
         'BasicGuider',
         model=n136[0],
@@ -168,10 +173,15 @@ def run(ctx, params, refs):
         sigmas=n126[0],
         latent_image=n133[1],
     )
+    del n129, n154, n137, n136, n128, n125, n126, n131, n133
+    ctx.clear_vram()
+
+    # Stage 3: 3D latent upscale + video/audio decode
     n151 = ctx.call_node(
         'LTXVSeparateAVLatent',
         av_latent=n127[0],
     )
+    del n127
     args = {
         'model_name': 'minimax_h3_latent_upscaler_3d_fp16.safetensors',
         'mode': 'scale by multiplier',
@@ -182,11 +192,10 @@ def run(ctx, params, refs):
         'latent': n151[0],
     }
     n149 = ctx.call_node('MinimaxH3LatentUpscaler3D', **args)
-    n124 = ctx.call_node(
-        'VAEDecode',
-        samples=n149[0],
-        vae=n121[0],
-    )
+    n124 = ctx.vae_decode(n149[0], n121[0])
+    del n121, n149
+    ctx.clear_vram()
+
     n122 = ctx.call_node(
         'VAELoader',
         vae_name='minimax_h3_audio_vae_fp32.safetensors',
@@ -196,6 +205,7 @@ def run(ctx, params, refs):
         samples=n151[1],
         vae=n122[0],
     )
+    del n122, n151
     n132 = ctx.call_node(
         'CreateVideo',
         fps=n144[0],
@@ -206,8 +216,9 @@ def run(ctx, params, refs):
         images=n124[0],
         audio=n123[0],
     )
+    del n124, n123
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'auto',
         'format.codec': 'auto',
         'codec': 'auto',

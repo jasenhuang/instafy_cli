@@ -1,6 +1,6 @@
-# Colab Script Task 入口
+# Colab Script Task 运行时
 
-19 条工作流统一采用 **纯 `script` Task 模式**（本地 TS 打包 → CPU 校验 Drive 缓存 → GPU 批处理直接运行显式 Python 工作流脚本 → 收回结果），由 `instafy colab` 驱动，不启动 ComfyUI HTTP 服务。每条工作流在 `workflows/<分组>/<名称>.py` 内通过 `NAME` 和 `SPEC` 自描述（自动发现、实时计算 SHA-256，无需单独维护中心目录或执行 sync）；公共运行时代码放在 `runtime/`，公共模型与插件源放在 `sources.json`。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（普通 ComfyUI 机器的 graph 工作流与离线打包请用 `instafy image/video/run/pack`。）
+全部 19 条工作流统一采用 **纯 `script` 模式**，脚本放在仓库顶层 `scripts/<分组>/<名称>.py`（由 `instafy pack` 与 `instafy colab run` 共用）。打包统一使用 **`instafy pack <task.json>`**；同一份 ZIP 既可解压到 novel 机器运行 `python3 run.py --comfy-root /root/ComfyUI`，也可直接传给 **`instafy colab run <task.zip>`** 在 Colab 上执行（CPU 校验 Drive 缓存 → GPU 批处理运行 `colab/runtime/workflow_runner.py` → 收回结果），不启动 ComfyUI HTTP 服务。每条工作流在 `scripts/<分组>/<名称>.py` 内通过 `NAME` 和 `SPEC` 自描述（自动发现、实时计算 SHA-256）；Colab 运行时代码放在 `colab/runtime/`，公共模型与插件源放在 `colab/sources.json`。本地 CLI 与打包逻辑位于 `instafy_cli/src/`（纯 TypeScript）；TS 测试在 `instafy_cli/tests/`，Python 运行时测试在 `colab/tests/`。（在线 HTTP 调用 ComfyUI 服务仍使用 `instafy image/video/run`。）
 
 **已生成模板不等于已在 Colab 全部跑通。** 17 条工作流中，Pony 已在 Colab T4 上完成安装和出图验证，其它工作流尚未进行 GPU 推理验证。没有自动替换找不到的模型，也没有删除原工作流中的附加 LoRA（pi-H3 的明确迁移差异除外）。
 
@@ -12,7 +12,7 @@
 
 每个任务使用一份 JSON，包含 `id`、`workflow`、`prompt`、可选 `negative_prompt`、`references.images/videos` 和 `params`。例子见 [Pony 任务 1](examples/pony_01.json)、[Pony 任务 2](examples/pony_02.json)、[pi-H3 R2V 任务](examples/pi_h3_r2v.json)。
 
-- 工作流名称使用 `colab/workflows/` 下的相对路径，包含 `.json` 后缀（同一路径的 `.py` 为对应 script 实现）。
+- 工作流名称使用 `scripts/` 下的相对路径，包含 `.json` 后缀（同一路径的 `.py` 为对应 script 实现）。
 - 任务 ID 使用 1–64 个英文字母、数字、下划线或连字符；同一批不能重复（忽略大小写，以避免不同文件系统上的目录冲突）。
 - 素材路径相对于任务 JSON 所在目录，不允许绝对路径或越过该目录。视频示例需要自行放入 `examples/inputs/reference.png` 和 `examples/inputs/motion.mp4`。
 - 提示词单独填写，不需要知道节点 ID。`params` 只允许该模板明确支持的字段；不会静默忽略未知参数。
@@ -26,19 +26,19 @@
 instafy colab describe pony/pony_t2i.json
 ```
 
-### 纯 `script` 执行模式
+### 统一 `script` 执行模式
 
-Colab 任务包固定采用 `execution: "script"`，不生成 `graph.json`：
+统一任务包固定采用 `execution: "script"`，不生成 `graph.json`：
 
-- 打包时自动读取对应 `workflows/<分组>/<name>.py` 顶部的 `SPEC` 并实时计算文件 SHA-256，写入 `task.json` 的 `execution: "script"`、`script`、`script_sha256`；
-- 任务包内仅包含 `task.json`、`sources.json`、`manifest.json` 和 `inputs/`（不包含模型权重、Python 代码、API Key 或浏览器 Cookie）；
-- Colab GPU 端直接通过 `runtime/workflow_runner.py` 子进程执行 `<namespace>/workflows/<分组>/<name>.py` 中的 `run(ctx, params, refs)`，不启动 ComfyUI HTTP 服务。
+- `instafy pack <task.json>` 自动读取顶层 `scripts/<分组>/<name>.py` 顶部的 `SPEC` 并实时计算文件 SHA-256，写入 `task.json` 的 `execution: "script"`、`script: "scripts/<分组>/<name>.py"`、`script_sha256`；
+- 默认同时打包 `run.py` 与 `workflow.py`（均纳入 `manifest.json` 校验，传 `--no-runner` 可省略），同一份 ZIP 既可在 novel 上直接解压跑 `python3 run.py`，也可直接交给 `instafy colab run`；
+- Colab GPU 端通过 `colab/runtime/workflow_runner.py` 子进程执行已上传的 `<namespace>/scripts/<分组>/<name>.py` 中的 `run(ctx, params, refs)`，不执行 ZIP 内附带的 `run.py`/`workflow.py`，也不启动 ComfyUI HTTP 服务。
 
 ```bash
 instafy colab workflows
 instafy colab describe pony/pony_t2i.json
-instafy colab import qwen/qwen_image_2_1_t2i                          # 将本地 workflows/ 中已同步的工作流转为 .py
-instafy colab pack task.json -o task.zip
+instafy colab import qwen/qwen_image_2_1_t2i                          # 将本地 workflows/ 中已同步的工作流转为 scripts/*.py
+instafy pack examples/pony/pony_t2i.json -o task.zip
 instafy colab run task.zip --gpu T4 --dry-run
 instafy colab run task.zip --gpu T4
 ```
@@ -50,6 +50,8 @@ instafy colab run task.zip --gpu T4
 ├── task.json               # 规范化任务定义（schema_version、id、workflow、execution="script"、script、script_sha256、prompt、params、references）
 ├── sources.json            # 本任务所需的资源快照（ComfyUI core commit、插件 commit、模型 bytes + sha256）
 ├── manifest.json           # 包内除自身外所有文件的 bytes 与 sha256 校验清单（schema_version=1）
+├── run.py                  # 自包含本地进程内执行器（--no-runner 时省略；Colab 执行时忽略）
+├── workflow.py             # 对应 scripts/**/*.py 副本（--no-runner 时省略；Colab 执行时忽略）
 └── inputs/                 # 仅当任务包含参考素材时存在，按类型与序号重命名
     ├── images/
     │   ├── 01.png

@@ -135,6 +135,7 @@ DEFAULT_MEGAPIXELS = 2.07  # 1088x1920 (1080P portrait) for 640x1152 draft; 3.68
 DEFAULT_MAX_SEGMENT_FRAMES = 260
 DEFAULT_IC_CHUNK_FRAMES = 124
 DEFAULT_IC_OVERLAP_FRAMES = 5
+DEFAULT_RIFE_CHUNK_FRAMES = 64
 VALID_IC_SAMPLERS = ('up3', 'up4', 'hf8')
 
 
@@ -412,7 +413,8 @@ def plan_ic_chunks(total_frames, max_chunk_frames=DEFAULT_IC_CHUNK_FRAMES, overl
 
     Open-H3-Regenerate-2K-IC is trained at 124 frames (17*7+5). Clips <= max_chunk_frames run
     in a single pass (tail-padded up to 17k+5 if needed, then sliced back). Longer clips are
-    split into overlapping 124f windows and crossfaded cleanly to preserve exact frame count.
+    split into overlapping 124f windows; the final window is shifted back to total - max_chunk
+    so every chunk runs at the native max_chunk length without static tail padding.
     """
     total = max(1, int(total_frames))
     max_chunk = max(22, _snap_17k5(max_chunk_frames))
@@ -425,12 +427,8 @@ def plan_ic_chunks(total_frames, max_chunk_frames=DEFAULT_IC_CHUNK_FRAMES, overl
     prev_end = 0
     while start < total:
         end = min(total, start + max_chunk)
-        if end == total and chunks:
-            min_tail = max(ov + 5, 22)
-            if end - start < min_tail:
-                start = max(0, total - min_tail)
-                if start >= prev_end:
-                    start = max(0, prev_end - ov)
+        if end == total and chunks and (end - start) < max_chunk:
+            start = max(0, total - max_chunk)
         actual_ov = max(0, prev_end - start) if chunks else 0
         aligned = align_up_17k5(end - start)
         chunks.append((start, end, aligned, actual_ov))
@@ -442,7 +440,7 @@ def plan_ic_chunks(total_frames, max_chunk_frames=DEFAULT_IC_CHUNK_FRAMES, overl
 
 
 def _pad_frames_tail(frames, target_len):
-    cur = int(frames.shape[0])
+    cur = int(frames.shape[0]) if hasattr(frames, 'shape') else len(frames)
     if cur == target_len:
         return frames
     if cur > target_len:
@@ -455,29 +453,61 @@ def _pad_frames_tail(frames, target_len):
     return list(frames) + [frames[-1]] * pad_n
 
 
-def _stitch_chunks(pieces):
-    """Stitch [(tensor, overlap_with_prev), ...] along frame axis with linear crossfade."""
+def _stitch_chunks(pieces, max_blend_frames=DEFAULT_IC_OVERLAP_FRAMES):
+    """Stitch [(tensor, overlap_with_prev), ...] along frame axis with preallocated crossfade.
+
+    When overlap_with_prev exceeds max_blend_frames (e.g. a back-shifted full-window tail chunk),
+    only the trailing max_blend_frames of the overlap are crossfaded and redundant leading frames
+    are discarded so boundary blending stays crisp without multi-second ghosting.
+    """
     if len(pieces) == 1:
         return pieces[0][0]
     first = pieces[0][0]
     if hasattr(first, 'shape') and hasattr(first, 'dtype'):
         import torch
-        acc = first
+        total_out = int(first.shape[0])
         for chunk, ov in pieces[1:]:
-            if ov <= 0:
-                acc = torch.cat((acc, chunk), dim=0)
+            total_out += max(0, int(chunk.shape[0]) - max(0, int(ov)))
+        out = torch.empty((total_out, *first.shape[1:]), dtype=first.dtype, device=first.device)
+        cursor = int(first.shape[0])
+        out[:cursor].copy_(first)
+        pieces[0] = None
+        for idx in range(1, len(pieces)):
+            chunk, ov = pieces[idx]
+            pieces[idx] = None
+            chunk_len = int(chunk.shape[0])
+            ov_eff = max(0, min(int(ov), cursor, chunk_len))
+            if ov_eff <= 0:
+                out[cursor:cursor + chunk_len].copy_(chunk)
+                cursor += chunk_len
                 continue
-            ov_eff = min(ov, int(acc.shape[0]), int(chunk.shape[0]))
-            w = torch.linspace(0.0, 1.0, ov_eff + 2, device=acc.device, dtype=acc.dtype)[1:-1].view(-1, 1, 1, 1)
-            blended = acc[-ov_eff:] * (1.0 - w) + chunk[:ov_eff] * w
-            acc = torch.cat((acc[:-ov_eff], blended, chunk[ov_eff:]), dim=0)
-        return acc
+            blend = min(ov_eff, max(0, int(max_blend_frames)))
+            drop = ov_eff - blend
+            if blend > 0:
+                w = torch.linspace(0.0, 1.0, blend + 2, device=out.device, dtype=out.dtype)[1:-1].view(-1, 1, 1, 1)
+                start_blend = cursor - blend
+                out[start_blend:cursor].mul_(1.0 - w).add_(chunk[drop:drop + blend].to(device=out.device, dtype=out.dtype) * w)
+            tail_len = chunk_len - ov_eff
+            if tail_len > 0:
+                out[cursor:cursor + tail_len].copy_(chunk[ov_eff:])
+                cursor += tail_len
+        return out
     # Lightweight list fallback for pure-Python unit tests without torch tensors
     acc = list(first)
     for chunk, ov in pieces[1:]:
         chunk_list = list(chunk)
-        acc = acc[:-ov] + chunk_list if ov > 0 else acc + chunk_list
+        ov_eff = max(0, min(int(ov), len(acc), len(chunk_list)))
+        acc = acc + chunk_list[ov_eff:] if ov_eff > 0 else acc + chunk_list
     return acc
+
+
+def _soft_empty_cache():
+    try:
+        import comfy.model_management as mm
+        mm.soft_empty_cache()
+    except Exception:
+        pass
+    gc.collect()
 
 
 def _clear_comfy_vram():
@@ -488,6 +518,71 @@ def _clear_comfy_vram():
     except Exception:
         pass
     gc.collect()
+
+
+def _is_cuda_oom(exc):
+    name = type(exc).__name__
+    msg = str(exc).lower()
+    return 'outofmemory' in name.lower() or 'out of memory' in msg
+
+
+def _decode_ic_latent(ctx, samples, vae):
+    """Decode IC latent with standard VAEDecode, falling back to VAEDecodeTiled on CUDA OOM."""
+    try:
+        return ctx.call_node('VAEDecode', samples=samples, vae=vae)
+    except RuntimeError as exc:
+        if not _is_cuda_oom(exc):
+            raise
+        print('[Open-H3-Regenerate-2K-IC] VAEDecode hit CUDA OOM; retrying with VAEDecodeTiled', flush=True)
+        _soft_empty_cache()
+        return ctx.call_node(
+            'VAEDecodeTiled',
+            samples=samples,
+            vae=vae,
+            tile_size=768,
+            overlap=96,
+            temporal_size=64,
+            temporal_overlap=8,
+        )
+
+
+def _interpolate_chunked(ctx, interp_model, images, multiplier=2, chunk_frames=DEFAULT_RIFE_CHUNK_FRAMES):
+    """Run FrameInterpolate in bounded frame chunks to control peak RAM/VRAM on long videos."""
+    if not (hasattr(images, 'shape') and hasattr(images, 'dtype')):
+        return ctx.call_node('FrameInterpolate', multiplier=multiplier, interp_model=interp_model, images=images)[0]
+    total = int(images.shape[0])
+    if total < 2 or total <= chunk_frames:
+        return ctx.call_node('FrameInterpolate', multiplier=multiplier, interp_model=interp_model, images=images)[0]
+
+    import torch
+    step = max(2, int(chunk_frames) - 1)
+    expected_out = (total - 1) * int(multiplier) + 1
+    out = None
+    write_pos = 0
+    start = 0
+    while start < total - 1:
+        end = min(total, start + step + 1)
+        part = ctx.call_node(
+            'FrameInterpolate',
+            multiplier=multiplier,
+            interp_model=interp_model,
+            images=images[start:end],
+        )[0]
+        if hasattr(part, 'detach'):
+            part = part.detach().cpu()
+        if start > 0:
+            part = part[1:]
+        if out is None:
+            out = torch.empty((expected_out, *part.shape[1:]), dtype=part.dtype, device=part.device)
+        n = int(part.shape[0])
+        out[write_pos:write_pos + n].copy_(part)
+        write_pos += n
+        del part
+        _soft_empty_cache()
+        if end >= total:
+            break
+        start = end - 1
+    return out[:write_pos]
 
 
 def _apply_sol_attention(ctx, model, tau=1.3, start_percent=0.2):
@@ -622,7 +717,7 @@ def run(ctx, params, refs):
         export_source_images=False,
         export_pre_face_refine=False,
         bd_grp_perf='性能',
-        clear_vram_between_segments=False,
+        clear_vram_between_segments=True,
         clear_vram_before_refine=True,
         clear_vram_before_face_refine=False,
         model=n13[0],
@@ -768,31 +863,41 @@ def run(ctx, params, refs):
             sigmas=n813[0],
             latent_image=n812[0],
         )
-        n818 = ctx.call_node(
-            'VAEDecode',
-            samples=n817[0],
-            vae=n3[0],
-        )
-        decoded = n818[0][:valid_len]
-        refined_pieces.append((decoded, ov))
+        n818 = _decode_ic_latent(ctx, n817[0], n3[0])
+        raw_decoded = n818[0]
+        raw_len = int(raw_decoded.shape[0]) if hasattr(raw_decoded, 'shape') else len(raw_decoded)
+        decoded = raw_decoded[:valid_len]
+        if hasattr(decoded, 'detach'):
+            decoded = decoded.detach().cpu()
+        blend_ov = min(ov, DEFAULT_IC_OVERLAP_FRAMES) if idx > 0 else 0
+        trim_lead = max(0, ov - blend_ov) if idx > 0 else 0
+        if trim_lead > 0:
+            decoded = decoded[trim_lead:]
+        if hasattr(decoded, 'clone') and (trim_lead > 0 or valid_len < raw_len):
+            decoded = decoded.clone()
+        refined_pieces.append((decoded, blend_ov))
 
-    refined_images = _stitch_chunks(refined_pieces)
+        del raw_chunk, chunk_in, raw_decoded, n808, n809, n811, n812, n814, n815, n817, n818
+        _soft_empty_cache()
 
-    # Free IC models before RIFE 2x interpolation
-    del n801, n802, ic_chain, n804, n805, n806, n810
+    # Release Stage 1 draft frames and Stage 2 models before stitching and RIFE 2x
+    del n5, draft_images
+    del n2, n3, n4, n801, n802, ic_chain, n804, n805, n806, n807, n810, n813, n816
     _clear_comfy_vram()
 
-    # Stage 3: RIFE v4.26 2x frame interpolation + source audio mux
+    refined_images = _stitch_chunks(refined_pieces)
+    del refined_pieces
+    gc.collect()
+
+    # Stage 3: RIFE v4.26 2x frame interpolation (chunked for bounded RAM/VRAM) + source audio mux
     n737 = ctx.call_node(
         'FrameInterpolationModelLoader',
         model_name='rife_v4.26.safetensors',
     )
-    n738 = ctx.call_node(
-        'FrameInterpolate',
-        multiplier=2,
-        interp_model=n737[0],
-        images=refined_images,
-    )
+    interp_images = _interpolate_chunked(ctx, n737[0], refined_images, multiplier=2)
+    del refined_images, n737
+    _clear_comfy_vram()
+
     math_args = {
         'expression': 'a * 2',
         'values.a': draft_fps,
@@ -805,9 +910,10 @@ def run(ctx, params, refs):
         color_space='sRGB',
         chroma_subsampling='none',
         codec='none',
-        images=n738[0],
+        images=interp_images,
         audio=draft_audio,
     )
+    del interp_images
     save_args = {
         'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'auto',

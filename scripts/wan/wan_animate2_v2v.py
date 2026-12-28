@@ -74,12 +74,14 @@ def run(ctx, params, refs):
             file=vid_0,
         )
 
+    # Decode source video once (avoid duplicate GetVideoComponents full-video float32 allocation)
     args = {
     }
     if n240 is not None:
         args['video'] = n240[0]
     n288 = ctx.call_node('GetVideoComponents', **args)
-    n261_297 = (False,)
+    src_audio = n288[1]
+    src_fps = n288[2]
     n608 = ctx.call_node(
         'GetImageSize',
         image=n288[0],
@@ -95,19 +97,15 @@ def run(ctx, params, refs):
         align=32,
     )
     args = {
-    }
-    if n240 is not None:
-        args['video'] = n240[0]
-    n261_241 = ctx.call_node('GetVideoComponents', **args)
-    args = {
         'resize_type': 'scale dimensions',
         'resize_type.width': n866[0],
         'resize_type.height': n866[1],
         'resize_type.crop': 'center',
         'scale_method': 'area',
-        'input': n261_241[0],
+        'input': n288[0],
     }
     n261_243 = ctx.call_node('ResizeImageMaskNode', **args)
+    del n240, n288
     n261_256 = ctx.call_node(
         'GetImageSize',
         image=n261_243[0],
@@ -120,7 +118,8 @@ def run(ctx, params, refs):
         'values.b': n865[0],
     }
     n867 = ctx.call_node('ComfyMathExpression', **args)
-    n605 = (prompt,)
+
+    # Stage 1: Encode text, CLIPVision & reference media, then release encoders + raw frames before loading UNet
     n261_9 = ctx.call_node(
         'CLIPLoader',
         clip_name='umt5_xxl_fp8_e4m3fn_scaled.safetensors',
@@ -129,7 +128,7 @@ def run(ctx, params, refs):
     )
     n261_3 = ctx.call_node(
         'CLIPTextEncode',
-        text=n605[0],
+        text=prompt,
         clip=n261_9[0],
     )
     n261_4 = ctx.call_node(
@@ -168,10 +167,9 @@ def run(ctx, params, refs):
         clip_vision=n261_75[0],
         image=n261_244[0],
     )
-    n604 = ('An origami bird moves gently in soft daylight, fixed camera, natural ambience.',)
     n261_222 = ctx.call_node(
         'CLIPTextEncode',
-        text=n604[0],
+        text=prompt,
         clip=n261_9[0],
     )
     n261_236 = ctx.call_node(
@@ -206,33 +204,20 @@ def run(ctx, params, refs):
         positive_pose=n261_222[0],
         clip_vision_output_pose=n261_220[0],
     )
+    del n189, n261_243, n261_244, n261_236, n261_9, n261_3, n261_4, n261_222, n261_75, n261_76, n261_220
+    ctx.clear_vram()
+
+    # Stage 2: Load WanAnimate2 UNet & sample, then release before VAE decode
     n261_239 = ctx.call_node(
         'UNETLoader',
         unet_name='wan_animate_2_distill_int8_convrot.safetensors',
         weight_dtype='default',
     )
-    n261_257 = ctx.call_node(
-        'ContextWindowsManual',
-        context_length=21,
-        context_overlap=8,
-        context_schedule='standard_static',
-        context_stride=1,
-        closed_loop=False,
-        fuse_method='pyramid',
-        dim=2,
-        freenoise=True,
-        cond_retain_index_list='0',
-        split_conds_to_windows=False,
-        latent_retain_index_list='',
-        causal_window_fix=True,
-        model=n261_239[0],
-    )
-    n261_258 = (n261_239[0],)
     n261_224 = ctx.call_node(
         'WanAnimate2Cache',
         device='gpu',
         dtype='int8',
-        model=n261_258[0],
+        model=n261_239[0],
     )
     n261_95 = ctx.call_node(
         'ModelSamplingSD3',
@@ -262,39 +247,37 @@ def run(ctx, params, refs):
         sigmas=n261_18[0],
         latent_image=n261_247[2],
     )
+    trim_amount = n261_247[3]
+    del n261_239, n261_224, n261_95, n261_27, n261_18, n261_247
+    ctx.clear_vram()
+
+    # Stage 3: Trim latent + VAE decode (with OOM tiled fallback) + video mux
     n261_223 = ctx.call_node(
         'TrimVideoLatent',
-        trim_amount=n261_247[3],
+        trim_amount=trim_amount,
         samples=n261_19[0],
     )
-    n261_6 = ctx.call_node(
-        'VAEDecode',
-        samples=n261_223[0],
-        vae=n261_7[0],
-    )
-    n261_298 = ctx.call_node(
-        'ImageFromBatch',
-        batch_index=1,
-        length=4096,
-        image=n261_6[0],
-    )
-    n261_299 = (n261_298[0],) if n261_297[0] else (n261_6[0],)
+    del n261_19
+    n261_6 = ctx.vae_decode(n261_223[0], n261_7[0])
+    del n261_223, n261_7
     args = {
-        'images.image0': n261_299[0],
+        'images.image0': n261_6[0],
     }
     n289 = ctx.call_node('BatchImagesNode', **args)
+    del n261_6
     n245 = ctx.call_node(
         'CreateVideo',
-        fps=n288[2],
+        fps=src_fps,
         bit_depth=8,
         color_space='sRGB',
         chroma_subsampling='none',
         codec='none',
         images=n289[0],
-        audio=n288[1],
+        audio=src_audio,
     )
+    del n289
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'auto',
         'format.codec': 'auto',
         'codec': 'auto',

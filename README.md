@@ -40,31 +40,38 @@ instafy pack ./my-task.json -o ./my-task-data.zip --no-runner   # 仅输出纯�
 
 生成结果默认存到 `./outputs/`（`-o/--out` 可改），成功时 stdout 每行一个文件路径，进度日志走 stderr。
 
-### 离线任务打包（`instafy pack`）
+### 统一离线任务打包（`instafy pack`）
 
-`instafy pack <task.json>` 只读取一份 `task.json`，解析所依赖的本地工作流和参考图 / 视频 / 音频，将配置与素材整理打成一个无压缩 `ZIP_STORED` 任务包，默认附带零依赖 Python 3 脚本 `run.py`（Colab 的 `script` 任务打包请使用 `instafy colab pack`）：
+`instafy pack <task.json>` 与 `instafy colab run` 共用顶层 `scripts/` 目录下的同一套 Python 工作流脚本（19 条，见 `examples/` 下的示例 `task.json`）。打包读取一份 `task.json`，解析所依赖的脚本、模型清单与参考素材，生成一个无压缩 `ZIP_STORED` 统一任务包（默认附带零依赖进程内执行器 `run.py` 与对应工作流 `workflow.py`）：
 
 ```text
 <task>.zip
-├── task.json       # schema_version=1、id、workflow、prompt、negative_prompt、params、规范化 references
-├── graph.json      # 填入参数与规范化素材相对路径（inputs/...）的 ComfyUI API 图（script 模式不含）
-├── sources.json    # 资源版本快照（Colab 工作流自动填充固定 commit/hash；其它工作流为空快照）
+├── task.json       # schema_version=1、id、workflow、execution="script"、script、script_sha256、prompt、params、规范化 references
+├── sources.json    # 资源版本快照（ComfyUI core commit、插件 commit、模型 bytes + sha256）
 ├── manifest.json   # 包内除自身外全部文件的 bytes 与 SHA-256 校验清单
-├── run.py          # 自包含执行脚本（仅用 Python 3 标准库；传 --no-runner 可省略以输出纯数据 Colab 包）
-└── inputs/         # 规范化素材：images/01.png、videos/01.mp4、audios/01.mp3、pose/01.mp4
+├── run.py          # 自包含进程内 ComfyUI 执行器（传 --no-runner 可省略）
+├── workflow.py     # 本任务对应的工作流脚本副本（SHA-256 绑定 task.script_sha256；传 --no-runner 可省略）
+└── inputs/         # 规范化素材：images/01.png、videos/01.mp4 等
 ```
 
-将 `.zip` 手动上传到任意有 ComfyUI 的机器后，直接解压运行即可：
+同一份 `.zip` 可直接用于两种运行时：
 
+**1. 在 novel / 任意 ComfyUI 机器上直接跑（进程内执行，无需 HTTP 服务）**：
 ```bash
-unzip dance.zip -d dance && cd dance
-python3 run.py                                  # 默认连本机 http://127.0.0.1:8188，结果落盘到 ./outputs/
-python3 run.py --url http://127.0.0.1:8188 -o ./out
-python3 run.py --async                          # 提交后立即打印 prompt_id 退出
-python3 run.py --dry-run                        # 仅校验 manifest.json 与工作流图，不提交
+unzip task.zip -d task && cd task
+/path/to/comfyui-python run.py --comfy-root /root/ComfyUI -o ./outputs
+# 若后台正开着 ComfyUI 服务，可顺带先通知它释放显存：
+/path/to/comfyui-python run.py --comfy-root /root/ComfyUI --free-url http://127.0.0.1:8188
 ```
 
-`run.py` 会自动校验 `manifest.json` 的 SHA-256、将 `inputs/` 上传到本机 ComfyUI 隔离目录 `instafy_tasks/<id>_<run_id>/`（避免并发覆盖）、自动裁剪未传参考槽位与重写 `MiniMaxH3Director` 路径，完成后把产出文件和 `result.json` 保存到 `./outputs/`。
+`run.py` 会自动校验 `manifest.json` 与 `workflow.py` 的 SHA-256、预检 `sources.json` 所需模型是否存在于 `<comfy-root>/models/`，随后直接在进程内加载 ComfyUI 节点执行 `workflow.py` 并把结果落盘到 `./outputs/`。
+
+**2. 直接交给 Colab 执行**：
+```bash
+instafy colab run task.zip --gpu A100 --dry-run
+instafy colab run task.zip --gpu A100
+```
+Colab 端同样校验 `manifest.json` 与 `script_sha256`，但会忽略包内 `run.py`/`workflow.py`，改用 Colab 会话内已校验的 `colab/runtime/workflow_runner.py` 与 `scripts/` 副本执行。
 
 ### 异步提交与轮询
 

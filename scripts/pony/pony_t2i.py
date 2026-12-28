@@ -125,18 +125,18 @@ def run(ctx, params, refs):
         negative=n3[0],
         latent_image=n12[0],
     )
+    del n1, n2, n3, n4, n5, n12
+    ctx.clear_vram()
+
     n15 = ctx.call_node(
         'VAELoader',
         vae_name='sdxl_vae.safetensors',
     )
-    n6 = ctx.call_node(
-        'VAEDecode',
-        samples=n13[0],
-        vae=n15[0],
-    )
+    n6 = ctx.vae_decode(n13[0], n15[0])
+    del n13, n15
     n7 = ctx.call_node(
         'SaveImage',
-        filename_prefix='novel_colab/test',
+        filename_prefix=ctx.prefix or 'novel_colab/test',
         images=n6[0],
     )
     return ctx.collect_outputs()

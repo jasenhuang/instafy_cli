@@ -1,12 +1,13 @@
 /**
- * Convert a ComfyUI API-format workflow JSON (or synced `instafy` workflow)
- * into a self-describing Colab `script` file (`colab/workflows/<group>/<name>.py`)
- * containing `NAME`, `SPEC`, and `def run(ctx, params, refs):`.
+ * Convert a synced local `instafy` workflow under `workflows/` into a self-describing
+ * Python workflow script (`scripts/<group>/<name>.py`) containing `NAME`, `SPEC`,
+ * and `def run(ctx, params, refs):`.
  */
 import fs from "node:fs";
 import path from "node:path";
 import type { PromptGraph, PromptNode } from "./client.js";
 import {
+  DEFAULT_SCRIPTS_DIR,
   parseWorkflowScript,
   pathIn,
   type ScriptParamSpec,
@@ -66,8 +67,10 @@ const SCALAR_PARAM_KEYS = ["width", "height", "seed", "steps", "cfg", "seconds",
 type ScalarParamKey = (typeof SCALAR_PARAM_KEYS)[number];
 
 export interface ImportWorkflowOptions {
-  /** Target colab directory (defaults to package `colab/`). */
+  /** Colab directory containing `sources.json` (defaults to package `colab/`). */
   colabDir: string;
+  /** Target scripts directory (defaults to package `scripts/`). */
+  scriptsDir?: string;
   /** Overwrite an existing `.py` workflow file. */
   force?: boolean;
   /** Generate and validate in memory without writing to disk. */
@@ -293,14 +296,14 @@ function detectModelsAndPlugins(
 
 /**
  * Convert a synced local workflow under `workflows/` into a self-describing
- * Colab script (`colab/workflows/<source>.py`).
+ * Python workflow script (`scripts/<source>.py`).
  */
 export function importColabWorkflow(sourceSpec: string, opts: ImportWorkflowOptions): ImportWorkflowResult {
   const { graph, bindings, workflowName } = loadSyncedWorkflow(sourceSpec);
   const warnings: string[] = [];
   const scriptRel = workflowName.replace(/\.json$/i, ".py");
-  const workflowsRoot = path.join(opts.colabDir, "workflows");
-  const scriptPath = pathIn(workflowsRoot, scriptRel);
+  const scriptsRoot = opts.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
+  const scriptPath = pathIn(scriptsRoot, scriptRel);
 
   if (!opts.dryRun && !opts.force && fs.existsSync(scriptPath)) {
     throw new Error(`目标脚本已存在: ${scriptPath}（加 --force 可覆盖）`);

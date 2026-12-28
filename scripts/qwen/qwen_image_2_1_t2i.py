@@ -71,16 +71,7 @@ def run(ctx, params, refs):
 
     n479 = (steps,)
     n481 = (cfg,)
-    n470 = ctx.call_node(
-        'UnetLoaderGGUF',
-        unet_name='qwen-image-2.1-turbo-Q8_0.gguf',
-    )
-    n484 = ctx.call_node(
-        'LoraLoaderModelOnly',
-        lora_name='hina_QwenImage2.1_asianMix_v4.0-R4.safetensors',
-        strength_model=0.75,
-        model=n470[0],
-    )
+    # Stage 1: Encode text with Qwen3-VL 8B, then release before loading GGUF UNet
     n472 = ctx.call_node(
         'CLIPLoader',
         clip_name='qwen3vl_8b_int8_convrot.safetensors',
@@ -93,6 +84,20 @@ def run(ctx, params, refs):
         negative_prompt=negative_prompt,
         resolution=1024,
         clip=n472[0],
+    )
+    del n472
+    ctx.clear_vram()
+
+    # Stage 2: Load Qwen Image 2.1 Turbo GGUF UNet + LoRA and sample, then release before VAE decode
+    n470 = ctx.call_node(
+        'UnetLoaderGGUF',
+        unet_name='qwen-image-2.1-turbo-Q8_0.gguf',
+    )
+    n484 = ctx.call_node(
+        'LoraLoaderModelOnly',
+        lora_name='hina_QwenImage2.1_asianMix_v4.0-R4.safetensors',
+        strength_model=0.75,
+        model=n470[0],
     )
     n474 = ctx.call_node(
         'EmptyLatentImage',
@@ -113,17 +118,18 @@ def run(ctx, params, refs):
         negative=n471[1],
         latent_image=n474[0],
     )
+    del n470, n484, n471, n474
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
     n473 = ctx.call_node(
         'VAELoader',
         vae_name='qwen_image_2.1_vae_bf16.safetensors',
     )
-    n475 = ctx.call_node(
-        'VAEDecode',
-        samples=n476[0],
-        vae=n473[0],
-    )
+    n475 = ctx.vae_decode(n476[0], n473[0])
+    del n476, n473
     args = {
-        'filename_prefix': 'novel_colab/test',
+        'filename_prefix': ctx.prefix or 'novel_colab/test',
         'format': 'png',
         'format.bit_depth': '8-bit',
         'format.input_color_space': 'sRGB',

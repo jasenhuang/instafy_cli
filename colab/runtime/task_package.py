@@ -1,4 +1,4 @@
-"""Colab-side task package loader and manifest/checksum verifier."""
+"""Task package loader and manifest/checksum verifier (unified script mode)."""
 import hashlib
 import json
 from pathlib import Path, PurePosixPath
@@ -45,16 +45,11 @@ def load_package(path, destination=None):
         task = json.loads(archive.read('task.json'))
         if not isinstance(task, dict):
             raise ValueError('Package metadata must be JSON objects')
-        mode = task.get('execution', 'graph')
-        if mode not in ('graph', 'script'):
-            raise ValueError('Unsupported task execution mode')
-        metadata = ['task.json', 'sources.json', 'manifest.json']
-        if mode == 'graph':
-            if 'graph.json' not in names or archive.getinfo('graph.json').file_size > 2 * 1024**2:
-                raise ValueError('Missing or oversized package metadata')
-            metadata.append('graph.json')
-        elif 'graph.json' in names:
+        if task.get('execution') != 'script':
+            raise ValueError('Task package only supports script execution mode')
+        if 'graph.json' in names:
             raise ValueError('Script package must not contain graph.json')
+        metadata = ['task.json', 'sources.json', 'manifest.json']
         data = {name.removesuffix('.json'): json.loads(archive.read(name)) for name in metadata}
         if any(not isinstance(value, dict) for value in data.values()):
             raise ValueError('Package metadata must be JSON objects')
@@ -73,6 +68,16 @@ def load_package(path, destination=None):
                 sha = hashlib.file_digest(stream, 'sha256').hexdigest()
             if archive.getinfo(name).file_size != spec['bytes'] or sha != spec['sha256']:
                 raise ValueError(f'Package checksum mismatch: {name}')
+        optional_runners = set()
+        for runner_file in ('run.py', 'workflow.py'):
+            if runner_file in names:
+                if archive.getinfo(runner_file).file_size > 2 * 1024**2:
+                    raise ValueError(f'Oversized runner file: {runner_file}')
+                optional_runners.add(runner_file)
+        if 'workflow.py' in optional_runners:
+            expected_sha = data['task'].get('script_sha256')
+            if not expected_sha or files['workflow.py']['sha256'] != expected_sha:
+                raise ValueError('Bundled workflow.py does not match task script_sha256')
         refs = data['task'].get('references', {})
         allowed_ref_keys = {'images', 'videos', 'audios', 'pose'}
         if (not isinstance(refs, dict) or not {'images', 'videos'}.issubset(refs)
@@ -103,7 +108,7 @@ def load_package(path, destination=None):
             if not matches_own and not reuses_video:
                 raise ValueError('Non-normalized package reference path')
             referenced.add(pose_name)
-        if (referenced != set(names) - set(metadata) - {'manifest.json'}
+        if (referenced != set(names) - set(metadata) - optional_runners - {'manifest.json'}
                 or any(not name.startswith('inputs/') for name in referenced)):
             raise ValueError('Package reference files do not match the task')
         if destination is not None:

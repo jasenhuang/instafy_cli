@@ -170,13 +170,15 @@ class ArtifactTests(unittest.TestCase):
         self.assertRegex(self.cfg['plugins']['ComfyUI-GGUF']['ref'], r'^[0-9a-f]{40}$')
 
     def test_all_script_workflows_are_self_describing_and_valid(self):
+        scripts_dir = BASE.parent / 'scripts'
         self.assertFalse((BASE / 'script_catalog.json').exists())
         self.assertFalse((BASE / 'task_catalog.json').exists())
-        self.assertEqual(len(list((BASE / 'workflows').rglob('*.json'))), 0)
-        py_files = sorted((BASE / 'workflows').rglob('*.py'))
+        self.assertFalse((BASE / 'workflows').exists())
+        self.assertEqual(len(list(scripts_dir.rglob('*.json'))), 0)
+        py_files = sorted(scripts_dir.rglob('*.py'))
         self.assertEqual(len(py_files), 19)
         for script in py_files:
-            rel = str(script.relative_to(BASE / 'workflows'))
+            rel = str(script.relative_to(scripts_dir))
             source = script.read_text()
             ast.parse(source)
             mod_spec = importlib.util.spec_from_file_location('wf_check', script)

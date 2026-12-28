@@ -1,560 +1,462 @@
 #!/usr/bin/env python3
-"""Self-contained runner bundled inside an `instafy pack` task package.
+"""Standalone in-process ComfyUI runner bundled inside `instafy pack` task archives.
 
-Unzip the task archive on any machine that can reach a ComfyUI HTTP server
-(default http://127.0.0.1:8188) and run:
-
-    python3 run.py
-    python3 run.py --url http://127.0.0.1:8188 -o ./outputs
-    python3 run.py --async
-    python3 run.py --dry-run
-
-Uses only the Python 3 standard library; no extra packages or ComfyUI path
-configuration are required.
+Zero third-party dependencies beyond Python stdlib and the target host's ComfyUI Python environment.
+Usage:
+  unzip task.zip -d task && cd task
+  /path/to/comfyui-python run.py --comfy-root /root/ComfyUI
 """
 import argparse
-import copy
+import asyncio
+import gc
 import hashlib
+import importlib.util
+import inspect
 import json
-import mimetypes
 import os
 from pathlib import Path
+import shutil
 import sys
-import time
-from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+import urllib.error
+import urllib.request
 import uuid
 
-BASE_DIR = Path(__file__).resolve().parent
 
-MEDIA_LOAD_FIELDS = {
-    'LoadImage': ('image', 'file'),
-    'LoadImageMask': ('image', 'file'),
-    'LoadImageOutput': ('image', 'file'),
-    'LoadVideo': ('file', 'video', 'filename'),
-    'VHS_LoadVideo': ('video', 'file', 'filename'),
-    'VHS_LoadVideoPath': ('video', 'file', 'filename'),
-    'LoadAudio': ('audio', 'file', 'filename'),
-    'VHS_LoadAudio': ('audio', 'file', 'filename'),
-    'VHS_LoadAudioUpload': ('audio', 'file', 'filename'),
-}
-
-DIRECTOR_CLASS_TYPES = {'MiniMaxH3Director', 'ComfyMiniMaxH3Director'}
-VIDEO_SAVE_NODES = {'SaveVideo', 'VHS_VideoCombine', 'SaveAnimatedWEBP', 'SaveAnimatedWEBM'}
-DIRECTOR_PATH_KEYS = ('imageFile', 'videoFile', 'audioFile')
-
-MIME_OVERRIDES = {
-    '.jpg': 'image/jpeg',
-    '.jpeg': 'image/jpeg',
-    '.png': 'image/png',
-    '.webp': 'image/webp',
-    '.gif': 'image/gif',
-    '.bmp': 'image/bmp',
-    '.mp4': 'video/mp4',
-    '.m4v': 'video/x-m4v',
-    '.mov': 'video/quicktime',
-    '.webm': 'video/webm',
-    '.mkv': 'video/x-matroska',
-    '.avi': 'video/x-msvideo',
-    '.mp3': 'audio/mpeg',
-    '.wav': 'audio/wav',
-    '.flac': 'audio/flac',
-    '.m4a': 'audio/mp4',
-    '.aac': 'audio/aac',
-    '.ogg': 'audio/ogg',
-    '.opus': 'audio/opus',
-}
-
-
-def log(msg):
-    sys.stderr.write(msg + '\n')
-    sys.stderr.flush()
-
-
-def resolve_inside(base, rel):
-    base = Path(base).resolve()
-    target = (base / rel).resolve()
-    if not target.is_relative_to(base):
-        raise ValueError(f'Path escapes directory: {rel}')
-    return target
-
-
-def sha256_file(path):
+def sha256_file(path: Path) -> str:
     h = hashlib.sha256()
-    with open(path, 'rb') as f:
+    with path.open('rb') as f:
         for chunk in iter(lambda: f.read(8 * 1024 * 1024), b''):
             h.update(chunk)
     return h.hexdigest()
 
 
-def is_link(value):
-    return (
-        isinstance(value, list)
-        and len(value) == 2
-        and isinstance(value[0], str)
-        and isinstance(value[1], int)
-        and not isinstance(value[1], bool)
-    )
+def resolve_inside(base: Path, name: str) -> Path:
+    resolved_base = base.resolve()
+    target = (resolved_base / name).resolve()
+    if not target.is_relative_to(resolved_base):
+        raise ValueError(f'Path outside target directory: {name}')
+    return target
 
 
-def is_save_node(class_type):
-    return class_type.startswith('Save') or class_type in VIDEO_SAVE_NODES
-
-
-def format_comfy_error(raw_text):
-    try:
-        data = json.loads(raw_text)
-    except Exception:
-        return raw_text[:2000]
-    if not isinstance(data, dict):
-        return str(data)[:2000]
-    lines = []
-    err = data.get('error')
-    if isinstance(err, dict) and 'message' in err:
-        lines.append(str(err['message']))
-    elif err:
-        lines.append(err if isinstance(err, str) else json.dumps(err, ensure_ascii=False))
-    for nid, node_err in (data.get('node_errors') or {}).items():
-        if not isinstance(node_err, dict):
-            continue
-        cls = node_err.get('class_type', '')
-        for item in node_err.get('errors') or []:
-            if isinstance(item, dict):
-                msg = f"{item.get('message', '')} {item.get('details', '')}".strip()
-                lines.append(f'Node {nid} ({cls}): {msg}')
-    return '\n'.join(lines) or raw_text[:2000]
-
-
-def http_json(base_url, pathname, payload=None, timeout=60):
-    data = json.dumps(payload).encode('utf-8') if payload is not None else None
-    headers = {'Content-Type': 'application/json'} if data is not None else {}
-    req = Request(base_url + pathname, data=data, headers=headers)
-    try:
-        with urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode('utf-8'))
-    except HTTPError as exc:
-        body = exc.read().decode('utf-8', errors='replace')
-        raise RuntimeError(f'{pathname} HTTP {exc.code}: {format_comfy_error(body)}') from exc
-    except (URLError, OSError) as exc:
-        raise RuntimeError(f'Cannot connect to ComfyUI ({base_url}): {exc}') from exc
-
-
-def upload_media(base_url, file_path, upload_name, subfolder, timeout=120):
-    boundary = '----instafy' + uuid.uuid4().hex
-    ext = Path(file_path).suffix.lower()
-    mime = MIME_OVERRIDES.get(ext) or mimetypes.guess_type(upload_name)[0] or 'application/octet-stream'
-    file_bytes = Path(file_path).read_bytes()
-
-    parts = []
-    for key, val in (('subfolder', subfolder), ('type', 'input'), ('overwrite', 'true')):
-        parts.append(
-            f'--{boundary}\r\n'
-            f'Content-Disposition: form-data; name="{key}"\r\n\r\n'
-            f'{val}\r\n'.encode('utf-8')
-        )
-    parts.append(
-        f'--{boundary}\r\n'
-        f'Content-Disposition: form-data; name="image"; filename="{upload_name}"\r\n'
-        f'Content-Type: {mime}\r\n\r\n'.encode('utf-8')
-    )
-    parts.append(file_bytes)
-    parts.append(f'\r\n--{boundary}--\r\n'.encode('utf-8'))
-    body = b''.join(parts)
-
-    req = Request(
-        base_url + '/upload/image',
-        data=body,
-        headers={'Content-Type': f'multipart/form-data; boundary={boundary}'},
-        method='POST',
-    )
-    try:
-        with urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode('utf-8'))
-    except HTTPError as exc:
-        err = exc.read().decode('utf-8', errors='replace')
-        raise RuntimeError(f'Upload {file_path} failed (HTTP {exc.code}): {format_comfy_error(err)}') from exc
-    except (URLError, OSError) as exc:
-        raise RuntimeError(f'Cannot connect to ComfyUI ({base_url}): {exc}') from exc
-
-    sub = data.get('subfolder') or ''
-    name = data['name']
-    return f'{sub}/{name}' if sub else name
-
-
-def download_output(base_url, ref, dest_path, timeout=300):
-    qs = urlencode({
-        'filename': ref['filename'],
-        'subfolder': ref.get('subfolder') or '',
-        'type': ref.get('type') or 'output',
-    })
-    req = Request(f'{base_url}/view?{qs}')
-    try:
-        with urlopen(req, timeout=timeout) as resp:
-            dest_path.parent.mkdir(parents=True, exist_ok=True)
-            with open(dest_path, 'wb') as out:
-                while True:
-                    chunk = resp.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    out.write(chunk)
-    except HTTPError as exc:
-        raise RuntimeError(f"Download {ref['filename']} failed: HTTP {exc.code}") from exc
-    except (URLError, OSError) as exc:
-        raise RuntimeError(f"Download {ref['filename']} failed: {exc}") from exc
-
-
-def verify_manifest(base_dir):
-    manifest_path = base_dir / 'manifest.json'
+def verify_manifest(package_dir: Path, task: dict) -> None:
+    manifest_path = package_dir / 'manifest.json'
     if not manifest_path.is_file():
-        raise FileNotFoundError(f'Missing manifest.json in {base_dir}')
+        raise RuntimeError(f'Missing manifest.json in {package_dir}')
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     files = manifest.get('files')
     if manifest.get('schema_version') != 1 or not isinstance(files, dict):
-        raise ValueError('Invalid manifest.json')
+        raise RuntimeError('Invalid manifest.json')
     for rel, spec in files.items():
-        target = resolve_inside(base_dir, rel)
+        target = resolve_inside(package_dir, rel)
         if not target.is_file():
-            raise ValueError(f'Missing package file: {rel}')
-        if target.stat().st_size != spec.get('bytes') or sha256_file(target) != spec.get('sha256'):
-            raise ValueError(f'Checksum mismatch: {rel}')
-    return manifest
+            raise RuntimeError(f'Missing file listed in manifest: {rel}')
+        actual_size = target.stat().st_size
+        actual_sha = sha256_file(target)
+        if actual_size != spec.get('bytes') or actual_sha != spec.get('sha256'):
+            raise RuntimeError(f'Checksum mismatch for {rel}')
+    workflow_path = package_dir / 'workflow.py'
+    if not workflow_path.is_file():
+        raise RuntimeError(f'Missing workflow.py in {package_dir}')
+    expected_sha = task.get('script_sha256')
+    if expected_sha and sha256_file(workflow_path) != expected_sha:
+        raise RuntimeError('workflow.py checksum does not match task.json script_sha256')
 
 
-def collect_task_references(task):
-    refs = task.get('references', {})
-    names = []
-    for kind in ('images', 'videos', 'audios'):
-        for name in refs.get(kind, []):
-            if name not in names:
-                names.append(name)
-    pose = refs.get('pose')
-    if isinstance(pose, str) and pose and pose not in names:
-        names.append(pose)
-    return names
+def check_models(comfy_root: Path, sources: dict) -> None:
+    models = sources.get('models') or {}
+    if not isinstance(models, dict) or not models:
+        return
+    models_root = comfy_root / 'models'
+    missing = []
+    for rel in sorted(models):
+        target = resolve_inside(models_root, rel)
+        if not target.is_file():
+            missing.append(rel)
+    if missing:
+        listing = '\n'.join(f'  - {models_root / rel}' for rel in missing)
+        raise RuntimeError(
+            f'Missing {len(missing)} required model file(s) under {models_root}:\n{listing}\n'
+            'Pass --skip-model-check to bypass this preflight check.'
+        )
 
 
-def rewrite_director_timeline(value, media_map):
-    if isinstance(value, list):
-        return [rewrite_director_timeline(item, media_map) for item in value]
-    if isinstance(value, dict):
-        updated = {k: rewrite_director_timeline(v, media_map) for k, v in value.items()}
-        for key in DIRECTOR_PATH_KEYS:
-            raw = updated.get(key)
-            if isinstance(raw, str) and raw:
-                if raw in media_map:
-                    mapped = media_map[raw]
-                    updated[key] = mapped
-                    if 'fileName' in updated:
-                        updated['fileName'] = Path(mapped).name
-                    if 'subfolder' in updated:
-                        updated['subfolder'] = ''
-                    if 'type' in updated:
-                        updated['type'] = 'input'
-                elif raw.startswith('inputs/'):
-                    raise ValueError(f'Director timeline references undeclared task file: {raw}')
-        return updated
-    return value
-
-
-def required_input_names(info, class_type):
-    schema = info.get(class_type, {})
-    required = schema.get('input', {}).get('required', {})
-    names = []
-    for name, spec in required.items():
-        if isinstance(spec, list) and spec and spec[0] in ('COMFY_AUTOGROW_V3', 'BDGROUP'):
-            continue
-        names.append(name)
-    return names
-
-
-def prune_omitted_nodes(graph, omitted, info):
-    doomed = set(omitted)
-    queue = list(doomed)
-    while queue:
-        nid = queue.pop()
-        if nid not in graph:
-            continue
-        del graph[nid]
-
-        for other in graph.values():
-            inputs = other.get('inputs', {})
-            for key, val in list(inputs.items()):
-                if is_link(val) and val[0] == nid:
-                    del inputs[key]
-
-        if not info:
-            continue
-        for other_id, other in list(graph.items()):
-            if other_id in doomed:
-                continue
-            other_inputs = other.get('inputs', {})
-            missing = any(
-                field not in other_inputs
-                and not any(k.startswith(f'{field}.') for k in other_inputs)
-                for field in required_input_names(info, other.get('class_type', ''))
-            )
-            if missing:
-                doomed.add(other_id)
-                queue.append(other_id)
-
-
-def prepare_graph(raw_graph, media_map, info, prefix):
-    graph = copy.deepcopy(raw_graph)
-    had_save = any(is_save_node(node.get('class_type', '')) for node in graph.values())
-    omitted = set()
-
-    for nid, node in graph.items():
-        class_type = node.get('class_type', '')
-        inputs = node.get('inputs', {})
-
-        if class_type in MEDIA_LOAD_FIELDS:
-            matched_field = next((f for f in MEDIA_LOAD_FIELDS[class_type] if f in inputs), None)
-            if matched_field is not None:
-                val = inputs[matched_field]
-                if not is_link(val):
-                    if val in (None, ''):
-                        omitted.add(nid)
-                    elif isinstance(val, str):
-                        if val in media_map:
-                            inputs[matched_field] = media_map[val]
-                        elif val.startswith('inputs/'):
-                            raise ValueError(f'Graph references undeclared task file: {val}')
-
-        if class_type in DIRECTOR_CLASS_TYPES:
-            raw_timeline = inputs.get('timeline_data')
-            if isinstance(raw_timeline, str) and raw_timeline.strip():
-                try:
-                    parsed = json.loads(raw_timeline)
-                except json.JSONDecodeError:
-                    parsed = None
-                if isinstance(parsed, dict):
-                    inputs['timeline_data'] = json.dumps(
-                        rewrite_director_timeline(parsed, media_map),
-                        ensure_ascii=False,
-                    )
-
-        if is_save_node(class_type) and 'filename_prefix' in inputs and not is_link(inputs['filename_prefix']):
-            inputs['filename_prefix'] = f'{prefix}_{nid.replace(":", "_")}'
-
-    if omitted:
-        prune_omitted_nodes(graph, omitted, info)
-        if had_save and not any(is_save_node(node.get('class_type', '')) for node in graph.values()):
-            raise ValueError('Workflow cannot run after pruning unused media slots (save node removed)')
-
-    errors = []
-    for nid, node in graph.items():
-        class_type = node.get('class_type', '')
-        if info and class_type not in info:
-            errors.append(f'{nid}: unregistered {class_type}')
-        for key, value in (node.get('inputs') or {}).items():
-            if is_link(value) and value[0] not in graph:
-                errors.append(f'{nid}.{key}: dangling link {value}')
-    if errors:
-        raise ValueError('Graph validation failed:\n' + '\n'.join(errors))
-
-    return graph
-
-
-def collect_output_refs(entry):
-    refs = []
-    seen = set()
-    for node_out in (entry.get('outputs') or {}).values():
-        if not isinstance(node_out, dict):
-            continue
-        for value in node_out.values():
-            if not isinstance(value, list):
-                continue
-            for item in value:
-                if not isinstance(item, dict):
-                    continue
-                filename = item.get('filename')
-                if not isinstance(filename, str) or not filename:
-                    continue
-                item_type = item.get('type')
-                if item_type and item_type != 'output':
-                    continue
-                key = (filename, item.get('subfolder') or '')
-                if key not in seen:
-                    seen.add(key)
-                    refs.append(item)
-    return refs
-
-
-def check_history_error(entry):
-    status = entry.get('status') or {}
-    if status.get('status_str') == 'error':
-        messages = status.get('messages') or []
-        errors = [
-            m[1].get('exception_message')
-            for m in messages
-            if isinstance(m, list) and len(m) >= 2 and m[0] == 'execution_error' and isinstance(m[1], dict)
-        ]
-        detail = '; '.join(e for e in errors if e) or json.dumps(messages, ensure_ascii=False)[:2000]
-        raise RuntimeError(f'ComfyUI execution failed: {detail}')
-
-
-def unique_target(out_dir, filename):
-    stem = Path(filename).stem
-    suffix = Path(filename).suffix
-    candidate = out_dir / filename
-    idx = 2
-    while candidate.exists():
-        candidate = out_dir / f'{stem}-{idx}{suffix}'
-        idx += 1
-    return candidate
-
-
-def run_task(base_dir, url, out_dir, timeout=1800, async_mode=False, skip_verify=False, dry_run=False):
-    base_dir = Path(base_dir).resolve()
-    base_url = url.rstrip('/')
-    if not skip_verify:
-        verify_manifest(base_dir)
-        log('Manifest SHA-256 verification passed.')
-
-    task = json.loads((base_dir / 'task.json').read_text(encoding='utf-8'))
-    if task.get('execution', 'graph') != 'graph':
-        raise RuntimeError(f"Unsupported execution mode for standalone run.py: {task.get('execution')}")
-    raw_graph = json.loads((base_dir / 'graph.json').read_text(encoding='utf-8'))
-
-    task_id = task['id']
-    run_id = 'run-' + uuid.uuid4().hex[:12]
-    subfolder = f'instafy_tasks/{task_id}_{run_id}'
-    refs = collect_task_references(task)
-
-    if dry_run:
-        media_map = {m: f"{subfolder}/{m.removeprefix('inputs/').replace('/', '_')}" for m in refs}
-        info = None
-        try:
-            info = http_json(base_url, '/object_info', timeout=30)
-        except Exception as exc:
-            log(f'Note: skipped live /object_info check ({exc})')
-        prepare_graph(raw_graph, media_map, info, f'instafy_tasks/{task_id}/{run_id}')
-        log(f'Dry-run OK: {task_id} ({task["workflow"]})')
-        return {'id': task_id, 'run_id': run_id, 'status': 'dry-run', 'files': []}
-
-    # 1. Fetch /object_info once (needed for pruning unused media slots and validating node classes)
-    info = http_json(base_url, '/object_info', timeout=60)
-
-    # 2. Upload all reference media to isolated subfolder on ComfyUI
-    media_map = {}
-    for member in refs:
-        src = resolve_inside(base_dir, member)
-        upload_name = member.removeprefix('inputs/').replace('/', '_')
-        log(f'Uploading {member} -> {subfolder}/{upload_name} ...')
-        media_map[member] = upload_media(base_url, src, upload_name, subfolder)
-
-    # 3. Prepare and submit graph
-    prefix = f'instafy_tasks/{task_id}/{run_id}'
-    graph = prepare_graph(raw_graph, media_map, info, prefix)
-    started = time.monotonic()
-    resp = http_json(
-        base_url,
-        '/prompt',
-        {'prompt': graph, 'client_id': f'instafy-pkg-{os.getpid()}'},
-        timeout=60,
+def free_comfy_server(url: str) -> None:
+    endpoint = url.rstrip('/') + '/free'
+    payload = json.dumps({'unload_models': True, 'free_memory': True}).encode('utf-8')
+    req = urllib.request.Request(
+        endpoint,
+        data=payload,
+        headers={'Content-Type': 'application/json'},
+        method='POST',
     )
-    prompt_id = resp.get('prompt_id')
-    if not prompt_id:
-        raise RuntimeError(f'/prompt did not return prompt_id: {resp}')
-    log(f'Queued {task_id} ({task["workflow"]}), prompt_id={prompt_id}')
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read()
+        print(f'Requested VRAM release from {endpoint}', file=sys.stderr, flush=True)
+    except urllib.error.URLError as exc:
+        print(f'Warning: failed to contact {endpoint} ({exc}); continuing anyway', file=sys.stderr, flush=True)
 
-    out_path = Path(out_dir).resolve()
-    out_path.mkdir(parents=True, exist_ok=True)
 
-    if async_mode:
-        result = {
-            'id': task_id,
-            'run_id': run_id,
-            'workflow': task['workflow'],
-            'prompt_id': prompt_id,
-            'status': 'queued',
-            'task': task,
-            'files': [],
-        }
-        (out_path / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-        print(prompt_id)
+class ScriptContext:
+    """In-process ComfyUI execution context matching colab/runtime/workflow_runner.py."""
+
+    def __init__(self, root: Path, output_dir: Path, prefix: str, workflow: str, task: dict):
+        self.root = root.resolve()
+        self.output_dir = output_dir.resolve()
+        self.prefix = prefix
+        self.workflow = workflow
+        self.task = task
+        self._nodes = None
+        self._extra_initialized = False
+        self._current_node_id = None
+
+    def prepare_comfy(self):
+        if self._nodes is not None:
+            return self
+        if str(self.root) not in sys.path:
+            sys.path.insert(0, str(self.root))
+        os.chdir(self.root)
+        old_argv = sys.argv
+        sys.argv = [str(self.root / 'main.py')]
+        try:
+            import folder_paths
+            import comfy.model_management  # noqa: F401
+            import nodes
+        finally:
+            sys.argv = old_argv
+        self._nodes = nodes
+        try:
+            folder_paths.output_directory = str(self.output_dir)
+            folder_paths.get_output_directory = lambda: str(self.output_dir)
+        except Exception:
+            pass
+        try:
+            import comfy.cli_args
+            if hasattr(comfy.cli_args, 'args'):
+                comfy.cli_args.args.output_directory = str(self.output_dir)
+        except Exception:
+            pass
+        try:
+            from server import PromptServer
+            if getattr(PromptServer, 'instance', None) is None:
+                class _DummyPromptServer:
+                    def send_sync(self, *args, **kwargs):
+                        return None
+                    def queue_updated(self, *args, **kwargs):
+                        return None
+                PromptServer.instance = _DummyPromptServer()
+        except Exception:
+            pass
+        return self
+
+    def stage_input(self, source_path: str, kind: str, index: int) -> str:
+        source = Path(source_path).resolve()
+        if not source.is_file():
+            raise ValueError(f'Input file not found: {source}')
+        task_id = str(self.task.get('id', 'task'))
+        relative = Path('instafy_script') / task_id / kind / f'{index + 1:02d}{source.suffix.lower()}'
+        destination = resolve_inside(self.root / 'input', str(relative))
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if not destination.exists() or destination.stat().st_size != source.stat().st_size:
+            shutil.copyfile(source, destination)
+        return relative.as_posix()
+
+    def _node_mapping(self):
+        if self._nodes is None:
+            self.prepare_comfy()
+        return self._nodes.NODE_CLASS_MAPPINGS
+
+    def _run_maybe_async(self, value):
+        if inspect.iscoroutine(value):
+            return asyncio.run(value)
+        return value
+
+    def _init_extra_nodes(self):
+        if self._extra_initialized:
+            return
+        self._extra_initialized = True
+        init = getattr(self._nodes, 'init_extra_nodes', None)
+        if not callable(init):
+            return
+        for kwargs in ({'init_custom_nodes': True, 'init_api_nodes': True}, {}):
+            try:
+                self._run_maybe_async(init(**kwargs))
+                return
+            except TypeError:
+                continue
+
+    def _call_v3_node(self, cls, inputs):
+        from comfy_api.latest import _io, io
+        valid_inputs = cls.INPUT_TYPES()
+        _, hidden_spec, v3_data = _io.get_finalized_class_inputs(valid_inputs, inputs)
+        hidden_values = {}
+        if hidden_spec:
+            hidden_map = {
+                io.Hidden.unique_id.name: (io.Hidden.unique_id, str(self._current_node_id or '0')),
+                io.Hidden.prompt.name: (io.Hidden.prompt, {}),
+                io.Hidden.extra_pnginfo.name: (io.Hidden.extra_pnginfo, {}),
+                io.Hidden.dynprompt.name: (io.Hidden.dynprompt, None),
+            }
+            for name, (key, val) in hidden_map.items():
+                if name in hidden_spec:
+                    hidden_values[key] = val
+        v3_data['hidden_inputs'] = hidden_values
+        if hasattr(cls, 'VALIDATE_CLASS'):
+            cls.VALIDATE_CLASS()
+        class_clone = cls.PREPARE_CLASS_CLONE(v3_data)
+        nested = _io.build_nested_inputs(inputs, v3_data, input_is_list=bool(getattr(cls, 'INPUT_IS_LIST', False)))
+        function = getattr(class_clone, cls.FUNCTION)
+        result = self._run_maybe_async(function(**nested))
+        if hasattr(result, 'args'):
+            return result.args
         return result
 
-    # 4. Poll until completion
-    deadline = started + timeout
-    last_tick = started
-    entry = None
-    while time.monotonic() < deadline:
-        history = http_json(base_url, f'/history/{prompt_id}', timeout=30)
-        if isinstance(history, dict) and prompt_id in history:
-            entry = history[prompt_id]
-            break
-        now = time.monotonic()
-        if now - last_tick >= 15:
-            log(f'Waiting... {now - started:.1f}s elapsed')
-            last_tick = now
-        time.sleep(2)
-    if entry is None:
-        raise TimeoutError(f'Timeout ({timeout}s) waiting for prompt_id={prompt_id}')
+    def call_node(self, class_type, **inputs):
+        mapping = self._node_mapping()
+        if class_type not in mapping:
+            self._init_extra_nodes()
+            mapping = self._nodes.NODE_CLASS_MAPPINGS
+        if class_type not in mapping:
+            raise KeyError(f'ComfyUI node is not registered: {class_type}')
+        cls = mapping[class_type]
+        if hasattr(cls, 'PREPARE_CLASS_CLONE') and hasattr(cls, 'INPUT_TYPES'):
+            return self._call_v3_node(cls, inputs)
+        node = cls()
+        function = getattr(node, cls.FUNCTION)
+        try:
+            signature = inspect.signature(function)
+        except (TypeError, ValueError):
+            signature = None
+        if signature is not None:
+            hidden = {}
+            for name, value in (
+                ('unique_id', str(self._current_node_id or '0')),
+                ('prompt', {}),
+                ('extra_pnginfo', {}),
+            ):
+                parameter = signature.parameters.get(name)
+                if parameter is not None and name not in inputs and parameter.default is inspect.Parameter.empty:
+                    hidden[name] = value
+            if hidden:
+                inputs = {**hidden, **inputs}
+        result = self._run_maybe_async(function(**inputs))
+        if hasattr(result, 'args'):
+            return result.args
+        return result
 
-    check_history_error(entry)
-    output_refs = collect_output_refs(entry)
-    if not output_refs:
-        raise RuntimeError('Task completed but produced no output files')
+    def soft_empty_cache(self):
+        try:
+            import comfy.model_management as mm
+            mm.soft_empty_cache()
+        except Exception:
+            pass
+        gc.collect()
 
-    # 5. Download outputs and write result.json
-    saved_files = []
-    for ref in output_refs:
-        dest = unique_target(out_path, ref['filename'])
-        download_output(base_url, ref, dest)
-        saved_files.append({
-            'filename': dest.name,
-            'path': str(dest),
-            'bytes': dest.stat().st_size,
-            'sha256': sha256_file(dest),
-        })
+    def clear_vram(self):
+        try:
+            import comfy.model_management as mm
+            mm.unload_all_models()
+            mm.soft_empty_cache()
+        except Exception:
+            pass
+        gc.collect()
 
-    elapsed = round(time.monotonic() - started, 2)
-    result = {
-        'id': task_id,
-        'run_id': run_id,
-        'workflow': task['workflow'],
-        'prompt_id': prompt_id,
-        'status': 'success',
-        'seconds': elapsed,
-        'task': task,
-        'files': saved_files,
-    }
-    (out_path / 'result.json').write_text(json.dumps(result, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-    log(f'Done in {elapsed}s -> {out_path}')
-    for f in saved_files:
-        print(f['path'])
+    def vae_decode(self, samples, vae, tile_size=768, overlap=96, temporal_size=64, temporal_overlap=8):
+        try:
+            return self.call_node('VAEDecode', samples=samples, vae=vae)
+        except RuntimeError as exc:
+            msg = str(exc).lower()
+            if 'outofmemory' not in type(exc).__name__.lower() and 'out of memory' not in msg:
+                raise
+            print('[run.py] VAEDecode hit CUDA OOM; retrying with VAEDecodeTiled', file=sys.stderr, flush=True)
+            self.soft_empty_cache()
+            return self.call_node(
+                'VAEDecodeTiled',
+                samples=samples,
+                vae=vae,
+                tile_size=tile_size,
+                overlap=overlap,
+                temporal_size=temporal_size,
+                temporal_overlap=temporal_overlap,
+            )
+
+    def interpolate_chunked(self, interp_model, images, multiplier=2, chunk_frames=64):
+        if not (hasattr(images, 'shape') and hasattr(images, 'dtype')):
+            return self.call_node('FrameInterpolate', multiplier=multiplier, interp_model=interp_model, images=images)[0]
+        total = int(images.shape[0])
+        if total < 2 or total <= chunk_frames:
+            return self.call_node('FrameInterpolate', multiplier=multiplier, interp_model=interp_model, images=images)[0]
+
+        import torch
+        step = max(2, int(chunk_frames) - 1)
+        expected_out = (total - 1) * int(multiplier) + 1
+        out = None
+        write_pos = 0
+        start = 0
+        while start < total - 1:
+            end = min(total, start + step + 1)
+            part = self.call_node(
+                'FrameInterpolate',
+                multiplier=multiplier,
+                interp_model=interp_model,
+                images=images[start:end],
+            )[0]
+            if hasattr(part, 'detach'):
+                part = part.detach().cpu()
+            if start > 0:
+                part = part[1:]
+            if out is None:
+                out = torch.empty((expected_out, *part.shape[1:]), dtype=part.dtype, device=part.device)
+            n = int(part.shape[0])
+            out[write_pos:write_pos + n].copy_(part)
+            write_pos += n
+            del part
+            self.soft_empty_cache()
+            if end >= total:
+                break
+            start = end - 1
+        return out[:write_pos]
+
+    def collect_outputs(self):
+        if not self.output_dir.exists():
+            return []
+        return sorted(path for path in self.output_dir.rglob('*') if path.is_file())
+
+    def output_name(self, suffix='.png'):
+        suffix = suffix if suffix.startswith('.') else '.' + suffix
+        return Path(self.prefix).name + suffix
+
+    def save_image(self, images, filename=None):
+        import numpy as np
+        from PIL import Image
+        if filename is None:
+            filename = self.output_name('.png')
+        target = resolve_inside(self.output_dir, filename)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        batch = images
+        if hasattr(batch, 'detach'):
+            batch = [batch]
+        elif not isinstance(batch, (list, tuple)):
+            batch = [batch]
+        saved = []
+        for index, tensor in enumerate(batch):
+            array = np.clip(255.0 * tensor.detach().cpu().numpy(), 0, 255).astype(np.uint8)
+            path = target if len(batch) == 1 else target.with_name(f'{target.stem}_{index:05d}{target.suffix}')
+            Image.fromarray(array).save(path)
+            saved.append(path)
+        return saved
+
+
+def load_workflow_module(workflow_path: Path):
+    spec = importlib.util.spec_from_file_location('instafy_packed_workflow', workflow_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f'Cannot load workflow script: {workflow_path}')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    if not callable(getattr(module, 'run', None)):
+        raise RuntimeError(f'Workflow script has no run(ctx, params, refs): {workflow_path}')
+    return module
+
+
+def normalize_outputs(value, output_dir: Path) -> list[Path]:
+    files: list[Path] = []
+
+    def visit(item):
+        if isinstance(item, (str, Path)):
+            files.append(resolve_inside(output_dir, str(item)))
+        elif isinstance(item, (list, tuple)):
+            for entry in item:
+                visit(entry)
+        else:
+            raise TypeError(f'Unsupported workflow output value: {type(item).__name__}')
+
+    visit(value)
+    result: list[Path] = []
+    for path in files:
+        if not path.is_file():
+            raise RuntimeError(f'Workflow reported a missing output file: {path}')
+        if path not in result:
+            result.append(path)
     return result
 
 
-def main():
-    parser = argparse.ArgumentParser(description='Run this unpacked Instafy task package against a ComfyUI server.')
-    parser.add_argument('--url', default=os.environ.get('COMFY_URL', 'http://127.0.0.1:8188'),
-                        help='ComfyUI HTTP URL (default: $COMFY_URL or http://127.0.0.1:8188)')
-    parser.add_argument('-o', '--out', default=str(BASE_DIR / 'outputs'),
-                        help='Output directory for generated files and result.json (default: ./outputs)')
-    parser.add_argument('--timeout', type=int, default=1800, help='Wait timeout in seconds (default: 1800)')
-    parser.add_argument('-a', '--async', dest='async_mode', action='store_true',
-                        help='Submit to ComfyUI queue and exit immediately with prompt_id')
-    parser.add_argument('--skip-verify', action='store_true', help='Skip manifest.json SHA-256 verification')
-    parser.add_argument('--dry-run', action='store_true', help='Verify package and graph without submitting')
+def main() -> int:
+    package_dir = Path(__file__).resolve().parent
+    parser = argparse.ArgumentParser(description='Run an unpacked Instafy script task package against a local ComfyUI checkout.')
+    parser.add_argument(
+        '--comfy-root',
+        type=Path,
+        default=Path(os.environ.get('INSTAFY_COMFY_ROOT', '/root/ComfyUI')),
+        help='Path to the ComfyUI checkout (default: $INSTAFY_COMFY_ROOT or /root/ComfyUI)',
+    )
+    parser.add_argument('--out', '-o', type=Path, default=package_dir / 'outputs', help='Output directory')
+    parser.add_argument('--prefix', default=None, help='Output filename prefix')
+    parser.add_argument(
+        '--free-url',
+        default=None,
+        help='Optional running ComfyUI URL (e.g. http://127.0.0.1:8188) to call POST /free before running',
+    )
+    parser.add_argument('--skip-model-check', action='store_true', help='Skip preflight check of sources.json models')
+    parser.add_argument('--skip-verify', action='store_true', help='Skip manifest SHA-256 verification')
     args = parser.parse_args()
 
-    try:
-        run_task(
-            BASE_DIR,
-            url=args.url,
-            out_dir=args.out,
-            timeout=args.timeout,
-            async_mode=args.async_mode,
-            skip_verify=args.skip_verify,
-            dry_run=args.dry_run,
-        )
-    except Exception as exc:
-        log(f'Error: {exc}')
-        raise SystemExit(1)
+    task_path = package_dir / 'task.json'
+    sources_path = package_dir / 'sources.json'
+    workflow_path = package_dir / 'workflow.py'
+    if not task_path.is_file():
+        raise RuntimeError(f'Missing task.json in {package_dir}')
+    task = json.loads(task_path.read_text(encoding='utf-8'))
+    if task.get('execution') != 'script':
+        raise RuntimeError('run.py requires a script task package (execution="script")')
+    sources = json.loads(sources_path.read_text(encoding='utf-8')) if sources_path.is_file() else {}
+
+    if not args.skip_verify:
+        verify_manifest(package_dir, task)
+        print('Manifest SHA-256 verification passed.', file=sys.stderr, flush=True)
+
+    comfy_root = args.comfy_root.expanduser().resolve()
+    if not comfy_root.is_dir():
+        raise RuntimeError(f'ComfyUI directory not found: {comfy_root} (use --comfy-root to specify)')
+
+    if not args.skip_model_check:
+        check_models(comfy_root, sources)
+
+    if args.free_url:
+        free_comfy_server(args.free_url)
+
+    output_dir = args.out.expanduser().resolve()
+    output_dir.mkdir(parents=True, exist_ok=True)
+    run_id = uuid.uuid4().hex[:8]
+    task_id = str(task.get('id', 'task'))
+    prefix = args.prefix or f'{task_id}_{run_id}'
+
+    refs = {}
+    for kind in ('images', 'videos', 'audios'):
+        raw_list = task.get('references', {}).get(kind)
+        if raw_list is not None:
+            refs[kind] = [str(resolve_inside(package_dir, name)) for name in raw_list]
+        elif kind in ('images', 'videos'):
+            refs[kind] = []
+
+    params = dict(task.get('params', {}))
+    params['prompt'] = task['prompt']
+    params['negative_prompt'] = task.get('negative_prompt', '')
+
+    module = load_workflow_module(workflow_path)
+    ctx = ScriptContext(comfy_root, output_dir, prefix, str(task.get('workflow', '')), task)
+    print(f'Running {task_id} ({task.get("workflow")}) against {comfy_root} ...', file=sys.stderr, flush=True)
+    result = module.run(ctx, params, refs)
+    files = normalize_outputs(result, output_dir)
+    if not files:
+        raise RuntimeError('Workflow produced no output files')
+    for path in files:
+        print(path, flush=True)
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print(f'Error: {exc}', file=sys.stderr)
+        raise SystemExit(1)

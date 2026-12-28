@@ -71,6 +71,27 @@ def run(ctx, params, refs):
 
     n74 = (steps,)
     n75 = (cfg,)
+    # Stage 1: Encode text with T5XXL + CLIP-L, then release before loading 17 GiB Flux1 UNet
+    n59 = ctx.call_node(
+        'DualCLIPLoader',
+        clip_name1='t5xxl_fp8_e4m3fn.safetensors',
+        clip_name2='clip_l.safetensors',
+        type='flux',
+        device='default',
+    )
+    n61 = ctx.call_node(
+        'CLIPTextEncode',
+        text=prompt,
+        clip=n59[0],
+    )
+    n70 = ctx.call_node(
+        'ConditioningZeroOut',
+        conditioning=n61[0],
+    )
+    del n59
+    ctx.clear_vram()
+
+    # Stage 2: Load Flux1 UNet + LoRAs and sample, then release before VAE decode
     n58 = ctx.call_node(
         'UNETLoader',
         unet_name='flux1-dev-fp8.safetensors',
@@ -87,22 +108,6 @@ def run(ctx, params, refs):
         lora_name='flux_asian_mix_v195.safetensors',
         strength_model=0.7,
         model=n71[0],
-    )
-    n59 = ctx.call_node(
-        'DualCLIPLoader',
-        clip_name1='t5xxl_fp8_e4m3fn.safetensors',
-        clip_name2='clip_l.safetensors',
-        type='flux',
-        device='default',
-    )
-    n61 = ctx.call_node(
-        'CLIPTextEncode',
-        text=prompt,
-        clip=n59[0],
-    )
-    n70 = ctx.call_node(
-        'ConditioningZeroOut',
-        conditioning=n61[0],
     )
     n60 = ctx.call_node(
         'EmptySD3LatentImage',
@@ -123,18 +128,19 @@ def run(ctx, params, refs):
         negative=n70[0],
         latent_image=n60[0],
     )
+    del n58, n71, n66, n60, n61, n70
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
     n57 = ctx.call_node(
         'VAELoader',
         vae_name='ae.safetensors',
     )
-    n63 = ctx.call_node(
-        'VAEDecode',
-        samples=n62[0],
-        vae=n57[0],
-    )
+    n63 = ctx.vae_decode(n62[0], n57[0])
+    del n62, n57
     n9 = ctx.call_node(
         'SaveImage',
-        filename_prefix='novel_colab/test',
+        filename_prefix=ctx.prefix or 'novel_colab/test',
         images=n63[0],
     )
     return ctx.collect_outputs()

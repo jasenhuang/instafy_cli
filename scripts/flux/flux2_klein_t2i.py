@@ -72,6 +72,27 @@ def run(ctx, params, refs):
         'RandomNoise',
         noise_seed=seed,
     )
+    # Stage 1: Encode text with Qwen3-8B CLIP, then release before loading UNet
+    n125 = ctx.call_node(
+        'CLIPLoader',
+        clip_name='qwen_3_8b_fp8mixed.safetensors',
+        type='flux2',
+        device='default',
+    )
+    n127 = ctx.call_node(
+        'CLIPTextEncode',
+        text=prompt,
+        clip=n125[0],
+    )
+    n120 = ctx.call_node(
+        'CLIPTextEncode',
+        text=negative_prompt,
+        clip=n125[0],
+    )
+    del n125
+    ctx.clear_vram()
+
+    # Stage 2: Load Flux2 Klein UNet + LoRAs and sample, then release before VAE decode
     n124 = ctx.call_node(
         'UNETLoader',
         unet_name='flux-2-klein-9b-fp8.safetensors',
@@ -88,22 +109,6 @@ def run(ctx, params, refs):
         lora_name='MysticXXX-v7.safetensors',
         strength_model=0.7,
         model=n129[0],
-    )
-    n125 = ctx.call_node(
-        'CLIPLoader',
-        clip_name='qwen_3_8b_fp8mixed.safetensors',
-        type='flux2',
-        device='default',
-    )
-    n127 = ctx.call_node(
-        'CLIPTextEncode',
-        text=prompt,
-        clip=n125[0],
-    )
-    n120 = ctx.call_node(
-        'CLIPTextEncode',
-        text=negative_prompt,
-        clip=n125[0],
     )
     n116 = ctx.call_node(
         'CFGGuider',
@@ -139,18 +144,19 @@ def run(ctx, params, refs):
         sigmas=n115[0],
         latent_image=n119[0],
     )
+    del n124, n129, n130, n116, n114, n115, n119, n123, n127, n120
+    ctx.clear_vram()
+
+    # Stage 3: VAE decode (with OOM tiled fallback) + save
     n126 = ctx.call_node(
         'VAELoader',
         vae_name='full_encoder_small_decoder.safetensors',
     )
-    n118 = ctx.call_node(
-        'VAEDecode',
-        samples=n117[0],
-        vae=n126[0],
-    )
+    n118 = ctx.vae_decode(n117[0], n126[0])
+    del n117, n126
     n9 = ctx.call_node(
         'SaveImage',
-        filename_prefix='novel_colab/test',
+        filename_prefix=ctx.prefix or 'novel_colab/test',
         images=n118[0],
     )
     return ctx.collect_outputs()

@@ -1,12 +1,22 @@
 /**
- * Portable task packages: data and reference media only, never models or secrets.
- * Colab uses pure `script` mode (no `graph.json`); `loadPackage` also supports
- * `graph` packages produced by `instafy pack` for standard ComfyUI hosts.
+ * Unified portable task packages for `instafy pack` and `instafy colab run`.
+ *
+ * Pure `script` mode using top-level `scripts/<group>/<name>.py` workflow scripts:
+ *   task.json, sources.json, manifest.json, inputs/{images,videos,audios}/...
+ * By default `instafy pack` also bundles `run.py` + `workflow.py` so the exact same
+ * ZIP can run standalone on any ComfyUI host (`python3 run.py`) OR directly on Colab
+ * (`instafy colab run`, which ignores bundled runner files and uses its verified copy).
  */
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { readZip, writeStoredZip, type ZipWriteEntry } from "./colab-zip.js";
+
+const PKG_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const DEFAULT_SCRIPTS_DIR = path.join(PKG_ROOT, "scripts");
+export const DEFAULT_COLAB_DIR = path.join(PKG_ROOT, "colab");
+export const STANDALONE_RUNNER_PATH = path.join(PKG_ROOT, "templates", "run.py");
 
 export const MAX_PACKAGE_BYTES = 2 * 1024 ** 3;
 const MAX_METADATA_BYTES = 2 * 1024 ** 2;
@@ -102,8 +112,15 @@ export interface LoadedPackage {
   manifest: { schema_version: number; files: Record<string, { bytes: number; sha256: string }> };
 }
 
+export interface PackTaskOptions {
+  /** Bundle standalone `run.py` + `workflow.py` so the ZIP runs directly on any ComfyUI host (default: true). */
+  includeRunner?: boolean;
+  /** Override path to the standalone `run.py` template. */
+  runnerPath?: string;
+}
+
 export interface LoadPackageOptions {
-  /** Allow bundled standalone `run.py` (used by `instafy pack`; Colab always keeps false). */
+  /** Deprecated no-op kept for API compatibility; optional run.py / workflow.py are always verified when present. */
   allowRunner?: boolean;
 }
 
@@ -142,11 +159,10 @@ export function parseWorkflowScript(filePath: string, relScript: string): { name
   };
 }
 
-/** Auto-discover all Colab workflow `.py` scripts under `<colabDir>/workflows/`. */
-export function loadScriptCatalog(colabDir: string): ScriptCatalog {
-  const workflowsRoot = path.join(colabDir, "workflows");
+/** Auto-discover all workflow `.py` scripts under `scriptsDir` (default: `<pkg>/scripts`). */
+export function loadScriptCatalog(scriptsDir = DEFAULT_SCRIPTS_DIR): ScriptCatalog {
   const workflows: Record<string, ScriptWorkflow> = {};
-  if (!fs.existsSync(workflowsRoot)) return { schema_version: 1, workflows };
+  if (!fs.existsSync(scriptsDir)) return { schema_version: 1, workflows };
 
   const visit = (dir: string) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -156,7 +172,7 @@ export function loadScriptCatalog(colabDir: string): ScriptCatalog {
         }
       } else if (entry.name.endsWith(".py") && !entry.name.startsWith("_")) {
         const full = path.join(dir, entry.name);
-        const rel = path.relative(workflowsRoot, full).split(path.sep).join("/");
+        const rel = path.relative(scriptsDir, full).split(path.sep).join("/");
         const { name, spec } = parseWorkflowScript(full, rel);
         if (name in workflows) {
           throw new Error(`Duplicate workflow NAME "${name}" in ${rel}`);
@@ -165,7 +181,7 @@ export function loadScriptCatalog(colabDir: string): ScriptCatalog {
       }
     }
   };
-  visit(workflowsRoot);
+  visit(scriptsDir);
   return { schema_version: 1, workflows };
 }
 
@@ -390,7 +406,7 @@ export function materializeScriptTask(
     references: refs,
     params,
     execution: "script",
-    script: `workflows/${spec.script}`,
+    script: `scripts/${spec.script}`,
     script_sha256: spec.script_sha256,
   };
 }
@@ -398,9 +414,10 @@ export function materializeScriptTask(
 export function packTask(
   taskPath: string,
   outputPath: string,
-  workflowsDir: string,
+  scriptsDir: string,
   cfg: SourcesConfig,
   scripts: ScriptCatalog,
+  options: PackTaskOptions = {},
 ): string {
   const absTask = path.resolve(taskPath);
   const absOut = path.resolve(outputPath);
@@ -412,14 +429,14 @@ export function packTask(
     throw new Error("Task must not specify script fields; the packer fills them from the workflow script");
   }
   if (rawTask.execution !== undefined && rawTask.execution !== "script") {
-    throw new Error("Colab only supports script execution mode");
+    throw new Error("Only script execution mode is supported");
   }
   const workflow = rawTask.workflow;
   if (typeof workflow !== "string" || !(workflow in scripts.workflows)) {
-    throw new Error("Unknown workflow");
+    throw new Error(`Unknown workflow: ${String(workflow ?? "")}`);
   }
   const scriptSpec = scripts.workflows[workflow];
-  const scriptPath = pathIn(workflowsDir, scriptSpec.script);
+  const scriptPath = pathIn(scriptsDir, scriptSpec.script);
   if (!fs.existsSync(scriptPath) || digestFile(scriptPath) !== scriptSpec.script_sha256) {
     throw new Error(`Workflow script checksum mismatch: ${scriptSpec.script}`);
   }
@@ -460,6 +477,15 @@ export function packTask(
     "sources.json": jsonBytes(sources),
   };
 
+  if (options.includeRunner !== false) {
+    const runnerPath = options.runnerPath ?? STANDALONE_RUNNER_PATH;
+    if (!fs.existsSync(runnerPath)) {
+      throw new Error(`Missing standalone runner template: ${runnerPath}`);
+    }
+    payloads["run.py"] = fs.readFileSync(runnerPath);
+    payloads["workflow.py"] = fs.readFileSync(scriptPath);
+  }
+
   let totalBytes = Object.values(payloads).reduce((sum, b) => sum + b.length, 0);
   for (const filePath of media.values()) totalBytes += fs.statSync(filePath).size;
   if (totalBytes > MAX_PACKAGE_BYTES) {
@@ -491,7 +517,7 @@ export function packTask(
   return absOut;
 }
 
-export function loadPackage(zipPath: string, destination?: string, options: LoadPackageOptions = {}): LoadedPackage {
+export function loadPackage(zipPath: string, destination?: string, _options: LoadPackageOptions = {}): LoadedPackage {
   const zip = readZip(zipPath);
   const names = zip.entries.map((e) => e.name);
   const uniqueNames = new Set(names);
@@ -526,20 +552,11 @@ export function loadPackage(zipPath: string, destination?: string, options: Load
   const readJson = (name: string): unknown => JSON.parse(zip.readEntry(entryMap.get(name)!).toString("utf8"));
   const task = readJson("task.json");
   if (!isPlainObject(task)) throw new Error("Package metadata must be JSON objects");
-  const mode = task.execution ?? "graph";
-  if (mode !== "graph" && mode !== "script") throw new Error("Unsupported task execution mode");
-  if (mode === "script") {
-    if (entryMap.has("graph.json")) throw new Error("Script package must not contain graph.json");
-  } else {
-    const graphEntry = entryMap.get("graph.json");
-    if (!graphEntry || graphEntry.uncompressedSize > MAX_METADATA_BYTES) {
-      throw new Error("Missing or oversized package metadata");
-    }
-  }
-  const graph = mode === "graph" ? readJson("graph.json") : undefined;
+  if (task.execution !== "script") throw new Error("Unsupported task execution mode");
+  if (entryMap.has("graph.json")) throw new Error("Script package must not contain graph.json");
   const sources = readJson("sources.json");
   const manifest = readJson("manifest.json");
-  if (!isPlainObject(sources) || !isPlainObject(manifest) || (graph !== undefined && !isPlainObject(graph))) {
+  if (!isPlainObject(sources) || !isPlainObject(manifest)) {
     throw new Error("Package metadata must be JSON objects");
   }
 
@@ -571,6 +588,23 @@ export function loadPackage(zipPath: string, destination?: string, options: Load
     const data = zip.readEntry(entryMap.get(name)!);
     if (data.length !== spec.bytes || digestBuffer(data) !== spec.sha256) {
       throw new Error(`Package checksum mismatch: ${name}`);
+    }
+  }
+
+  const optionalRunners: string[] = [];
+  for (const runnerFile of ["run.py", "workflow.py"]) {
+    const entry = entryMap.get(runnerFile);
+    if (entry) {
+      if (entry.uncompressedSize > MAX_METADATA_BYTES) {
+        throw new Error(`Oversized runner file: ${runnerFile}`);
+      }
+      optionalRunners.push(runnerFile);
+    }
+  }
+  if (optionalRunners.includes("workflow.py")) {
+    const wfSpec = files["workflow.py"] as { sha256: string };
+    if (typeof task.script_sha256 !== "string" || wfSpec.sha256 !== task.script_sha256) {
+      throw new Error("Bundled workflow.py does not match task script_sha256");
     }
   }
 
@@ -613,12 +647,7 @@ export function loadPackage(zipPath: string, destination?: string, options: Load
     referenced.add(poseName);
   }
 
-  const metadataNames = mode === "script"
-    ? ["task.json", "sources.json", "manifest.json"]
-    : ["task.json", "graph.json", "sources.json", "manifest.json"];
-  if (options.allowRunner && entryMap.has("run.py")) {
-    metadataNames.push("run.py");
-  }
+  const metadataNames = ["task.json", "sources.json", "manifest.json", ...optionalRunners];
   const nonMeta = new Set(names.filter((n) => !metadataNames.includes(n)));
   if (
     referenced.size !== nonMeta.size ||
@@ -637,32 +666,30 @@ export function loadPackage(zipPath: string, destination?: string, options: Load
     }
   }
 
-  const loaded: LoadedPackage = {
+  return {
     task: task as unknown as NormalizedTask,
     sources: sources as unknown as SourcesSnapshot,
     manifest: manifest as LoadedPackage["manifest"],
   };
-  if (graph !== undefined) loaded.graph = graph as Graph;
-  return loaded;
 }
 
 export function verifyLocal(
   zipPath: string,
-  workflowsDir: string,
+  scriptsDir: string,
   cfg: SourcesConfig,
   scripts: ScriptCatalog,
 ): LoadedPackage {
   const pkg = loadPackage(zipPath);
   if (pkg.task.execution !== "script") {
-    throw new Error("Colab only supports script task packages");
+    throw new Error("Only script task packages are supported");
   }
   const workflow = pkg.task.workflow;
   const spec = scripts.workflows[workflow];
   if (!spec) throw new Error("Unknown package workflow");
-  if (pkg.task.script !== `workflows/${spec.script}` || pkg.task.script_sha256 !== spec.script_sha256) {
+  if (pkg.task.script !== `scripts/${spec.script}` || pkg.task.script_sha256 !== spec.script_sha256) {
     throw new Error("Package script differs from the trusted catalog; repack the task");
   }
-  const scriptPath = pathIn(workflowsDir, spec.script);
+  const scriptPath = pathIn(scriptsDir, spec.script);
   if (!fs.existsSync(scriptPath) || digestFile(scriptPath) !== spec.script_sha256) {
     throw new Error("Workflow script checksum mismatch");
   }
