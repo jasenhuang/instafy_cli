@@ -1,0 +1,446 @@
+{
+  "name": "minimax_h3_singularity",
+  "kind": "video",
+  "description": "同步自 minimax_h3_director/minimax_h3_singularity.json",
+  "source": "minimax_h3_director/minimax_h3_singularity.json",
+  "syncedAt": "2026-12-28T11:21:15.644Z",
+  "bindings": {
+    "output": [
+      "7",
+      "filename_prefix"
+    ],
+    "steps": [
+      "726",
+      "value"
+    ],
+    "prompt": [
+      "5",
+      "global_prompt"
+    ],
+    "seed": [
+      "5",
+      "seed"
+    ],
+    "cfg": [
+      "5",
+      "cfg"
+    ],
+    "fps": [
+      "5",
+      "frame_rate"
+    ],
+    "width": [
+      "5",
+      "width"
+    ],
+    "height": [
+      "5",
+      "height"
+    ]
+  },
+  "graph": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "MiniMax H3 Singularity V3 UNET"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "CLIP (minimax / Qwen3-VL)"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_video_vae_fp16.safetensors"
+      },
+      "_meta": {
+        "title": "Video VAE"
+      }
+    },
+    "4": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "minimax_h3_audio_vae_fp32.safetensors"
+      },
+      "_meta": {
+        "title": "Audio VAE"
+      }
+    },
+    "5": {
+      "class_type": "MiniMaxH3Director",
+      "inputs": {
+        "task_type": "rv2v — 参考素材改视频(Reference Video Edit)",
+        "global_prompt": "Replace the person in <Video 1> with the subject from <Picture 1> (face, hair, jewelry, full-body proportions and outfit,no underwear). Keep motion, pose, and camera framing from <Video 1>. Clean daylight beach background, neutral cool white balance, accurate natural color, fair natural skin tone, crisp facial details. No yellow tint, no green cast, no oversaturation, no text or logos.",
+        "bd_grp_sample": "采样设置",
+        "cfg": 1,
+        "seed": 621257048071941,
+        "frame_rate": 24.27,
+        "width": 640,
+        "height": 1152,
+        "ref_max_size": 1152,
+        "total_frames": 1040,
+        "timeline_data": "{\"version\":4,\"editMode\":\"global\",\"timelineMode\":\"video\",\"totalFrames\":1040,\"frameRate\":24.27,\"width\":640,\"height\":1152,\"refMaxSize\":1152,\"output\":{\"mode\":\"fixed\",\"aspectRatio\":\"自定义\",\"megapixels\":0.4,\"multiple\":32,\"longEdge\":1152,\"width\":640,\"height\":1152,\"maxExportFrames\":0,\"exportMode\":\"all\",\"audioMode\":\"source\",\"exportSourceImages\":false,\"exportPreFaceRefine\":false,\"refImageSize\":\"max\",\"continuityEnabled\":true,\"continuityOverlapFrames\":5,\"continuityMode\":\"guide\",\"continuityRedraw\":0.1,\"continuityKeepTail\":false},\"videoClips\":[{\"id\":\"mxybatlwretvb\",\"fileName\":\"video2.mp4\",\"videoFile\":\"video2.mp4\",\"subfolder\":\"\",\"type\":\"input\",\"width\":480,\"height\":864,\"duration\":42.845961,\"nativeFps\":24.273,\"nativeFrameCount\":1040,\"sourceFrameCount\":1040,\"storageWidth\":640,\"storageHeight\":1152,\"frames\":[]}],\"video\":{\"fileName\":\"video2.mp4\",\"videoFile\":\"video2.mp4\",\"subfolder\":\"\",\"type\":\"input\",\"frames\":[],\"frameMap\":[],\"storageWidth\":640,\"storageHeight\":1152,\"sourceFrameCount\":1040,\"deletedSourceRanges\":[],\"id\":\"mxybatlwretvb\",\"width\":480,\"height\":864,\"duration\":42.845961,\"nativeFps\":24.273,\"nativeFrameCount\":1040},\"global\":{\"taskType\":\"rv2v — 参考素材改视频(Reference Video Edit)\",\"prompt\":\"Replace the person in <Video 1> with the subject from <Picture 1> (face, hair, jewelry, full-body proportions and outfit,no underwear). Keep motion, pose, and camera framing from <Video 1>. Clean daylight beach background, neutral cool white balance, accurate natural color, fair natural skin tone, crisp facial details. No yellow tint, no green cast, no oversaturation, no text or logos.\",\"refs\":[{\"index\":0,\"imageFile\":\"image_01 (1).jpg\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"}],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"continuousReference\":false,\"genImage\":{\"imageFile\":\"\"},\"refAudios\":[],\"refVideos\":[],\"commonEnabled\":false,\"commonCollapsed\":false},\"segments\":[{\"id\":\"mxybb4sqrgt6x\",\"start\":0,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[{\"index\":0,\"imageFile\":\"01_正脸上半身特写.png\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},{\"index\":1,\"imageFile\":\"02_正面全身.png\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"}],\"refImageSize\":\"max\",\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\"},{\"id\":\"mxybb4sq94u4d\",\"start\":260,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refImageSize\":\"max\"},{\"id\":\"mxybb4sq6uuld\",\"start\":520,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refImageSize\":\"max\"},{\"id\":\"mxybb4sql8cax\",\"start\":780,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refImageSize\":\"max\"}],\"gen\":{\"defaultFrameCount\":124},\"runSelectEnabled\":false,\"runSelection\":[],\"liveTaePreview\":false,\"batchDetailMode\":\"solo\",\"videoWorkspaces\":{\"rv2v\":{\"selectedIndex\":0,\"currentFrame\":0,\"editMode\":\"global\",\"runSelectEnabled\":false,\"runSelection\":[],\"totalFrames\":1040,\"frameRate\":24.27,\"storageWidth\":640,\"storageHeight\":1152,\"segments\":[{\"id\":\"mxybb4sqrgt6x\",\"start\":0,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[{\"index\":0,\"imageFile\":\"01_正脸上半身特写.png\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},{\"index\":1,\"imageFile\":\"02_正面全身.png\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"}],\"refImageSize\":\"max\",\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\"},{\"id\":\"mxybb4sq94u4d\",\"start\":260,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refImageSize\":\"max\"},{\"id\":\"mxybb4sq6uuld\",\"start\":520,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refImageSize\":\"max\"},{\"id\":\"mxybb4sql8cax\",\"start\":780,\"length\":260,\"prompt\":\"\",\"taskType\":\"\",\"refs\":[],\"frameCount\":260,\"refAudios\":[],\"refVideos\":[],\"referenceVideo\":{\"videoFile\":\"\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"},\"genImage\":{\"imageFile\":\"\",\"fileName\":\"\"},\"negativePrompt\":\"\",\"refImageSize\":\"max\"}],\"video\":{\"fileName\":\"video2.mp4\",\"videoFile\":\"video2.mp4\",\"subfolder\":\"\",\"type\":\"input\",\"frames\":[],\"frameMap\":[],\"storageWidth\":640,\"storageHeight\":1152,\"sourceFrameCount\":1040,\"deletedSourceRanges\":[],\"id\":\"mxybatlwretvb\",\"width\":480,\"height\":864,\"duration\":42.845961,\"nativeFps\":24.273,\"nativeFrameCount\":1040},\"videoClips\":[{\"id\":\"mxybatlwretvb\",\"fileName\":\"video2.mp4\",\"videoFile\":\"video2.mp4\",\"subfolder\":\"\",\"type\":\"input\",\"width\":480,\"height\":864,\"duration\":42.845961,\"nativeFps\":24.273,\"nativeFrameCount\":1040,\"sourceFrameCount\":1040,\"storageWidth\":640,\"storageHeight\":1152,\"frames\":[]}],\"globalCommon\":{\"commonEnabled\":false,\"commonCollapsed\":false,\"prompt\":\"Replace the person in <Video 1> with the subject from <Picture 1> (face, hair, jewelry, full-body proportions and outfit,no underwear). Keep motion, pose, and camera framing from <Video 1>. Clean daylight beach background, neutral cool white balance, accurate natural color, fair natural skin tone, crisp facial details. No yellow tint, no green cast, no oversaturation, no text or logos.\",\"refs\":[{\"index\":0,\"imageFile\":\"image_01 (1).jpg\",\"fileName\":\"\",\"type\":\"input\",\"subfolder\":\"\"}],\"refAudios\":[],\"refVideos\":[]}}}}",
+        "bd_grp_advanced": "高级采样 Advanced",
+        "steps": [
+          "726",
+          0
+        ],
+        "sampler": "euler",
+        "scheduler": "simple",
+        "shift_video": 12,
+        "shift_audio": 3,
+        "bd_grp_perf": "性能",
+        "clear_vram_between_segments": false,
+        "clear_vram_before_refine": true,
+        "clear_vram_before_face_refine": false,
+        "model": [
+          "14",
+          0
+        ],
+        "video_vae": [
+          "3",
+          0
+        ],
+        "audio_vae": [
+          "4",
+          0
+        ],
+        "clip": [
+          "2",
+          0
+        ],
+        "refine": [
+          "731",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMax H3 Director · RV2V Singularity V3 + Regenerate 2K"
+      }
+    },
+    "6": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": [
+          "739",
+          0
+        ],
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
+        "images": [
+          "738",
+          0
+        ],
+        "audio": [
+          "5",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "CreateVideo"
+      }
+    },
+    "7": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/MiniMaxH3_Director_rv2v_singularity_v3_regen2k",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "6",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "8": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "5",
+          5
+        ]
+      },
+      "_meta": {
+        "title": "Director 运行报告"
+      }
+    },
+    "9": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "5",
+          2
+        ]
+      },
+      "_meta": {
+        "title": "fps"
+      }
+    },
+    "10": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "5",
+          3
+        ]
+      },
+      "_meta": {
+        "title": "frame_count"
+      }
+    },
+    "12": {
+      "class_type": "Load LakonLab Adapter",
+      "inputs": {
+        "adapter_name": "pika_h3_flex_ref2va_comfy_bf16.safetensors",
+        "adapter_strength": 1,
+        "model": [
+          "733",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMax H3 Ref2V Turbo 4-step Adapter (推荐)"
+      }
+    },
+    "13": {
+      "class_type": "PathchSageAttentionKJ",
+      "inputs": {
+        "sage_attention": "auto",
+        "allow_compile": true,
+        "model": [
+          "12",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "PathchSageAttentionKJ"
+      }
+    },
+    "14": {
+      "class_type": "MiniMaxH3MemoryEfficientSageAttentionPatch",
+      "inputs": {
+        "model": [
+          "13",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMaxH3MemoryEfficientSageAttentionPatch"
+      }
+    },
+    "15": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "MysticXXX_MMH3-V5-ref2va.safetensors",
+        "strength_model": 0.6,
+        "model": [
+          "1",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoraLoaderModelOnly"
+      }
+    },
+    "726": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 6
+      },
+      "_meta": {
+        "title": "instafy:steps"
+      }
+    },
+    "727": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "minimax_h3_fl2va_pruned_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "二采 Refine UNET (fl2va int8)"
+      }
+    },
+    "728": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "minimax_h3_open_regenerate_2k_r128_comfyui_bf16.safetensors",
+        "strength_model": 1,
+        "model": [
+          "727",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Open-H3 Regenerate 2K LoRA (r128)"
+      }
+    },
+    "730": {
+      "class_type": "ManualSigmas",
+      "inputs": {
+        "sigmas": "0.909375, 0.857143, 0.666667, 0.0"
+      },
+      "_meta": {
+        "title": "Regenerate 2K 3-step Sigmas (官方值)"
+      }
+    },
+    "731": {
+      "class_type": "MiniMaxH3DirectorRefine",
+      "inputs": {
+        "mode": "upscale",
+        "upscale_method": "h3_latent",
+        "latent_upscale_model": "minimax_h3_latent_upscaler_3d_fp16.safetensors",
+        "sampler": "euler",
+        "passes": 1,
+        "seed_mode": "inherit",
+        "aspect_ratio": "跟随导演台",
+        "megapixels": 1.4,
+        "width": 2560,
+        "height": 720,
+        "skip_fl2v": false,
+        "confirm_first_pass": false,
+        "tile_count": 2,
+        "tile_overlap": 128,
+        "seed": 3,
+        "refine_model": [
+          "736",
+          0
+        ],
+        "sigmas": [
+          "734",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMaxH3DirectorRefine · Regenerate 2K"
+      }
+    },
+    "732": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "h3_character_swap_v1.5.safetensors",
+        "strength_model": 0.78,
+        "model": [
+          "15",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoRA · Character Swap V1.5 (0.78)"
+      }
+    },
+    "733": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "lora_name": "Motion_Repair_V2.safetensors",
+        "strength_model": 0.45,
+        "model": [
+          "732",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "LoRA · Motion Repair V2 (0.45)"
+      }
+    },
+    "734": {
+      "class_type": "BasicScheduler",
+      "inputs": {
+        "scheduler": "simple",
+        "steps": 2,
+        "denoise": 0.2,
+        "model": [
+          "736",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "BasicScheduler · 二采精修 (匹配 2-step)"
+      }
+    },
+    "735": {
+      "class_type": "PathchSageAttentionKJ",
+      "inputs": {
+        "sage_attention": "auto",
+        "allow_compile": true,
+        "model": [
+          "728",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "PathchSageAttentionKJ"
+      }
+    },
+    "736": {
+      "class_type": "MiniMaxH3MemoryEfficientSageAttentionPatch",
+      "inputs": {
+        "model": [
+          "735",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "MiniMaxH3MemoryEfficientSageAttentionPatch"
+      }
+    },
+    "737": {
+      "class_type": "FrameInterpolationModelLoader",
+      "inputs": {
+        "model_name": "rife_v4.26.safetensors"
+      },
+      "_meta": {
+        "title": "插帧模型 (RIFE v4.26)"
+      }
+    },
+    "738": {
+      "class_type": "FrameInterpolate",
+      "inputs": {
+        "multiplier": 2,
+        "interp_model": [
+          "737",
+          0
+        ],
+        "images": [
+          "5",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "RIFE 插帧 (默认 2x → 48.54fps)"
+      }
+    },
+    "739": {
+      "class_type": "easy mathFloat",
+      "inputs": {
+        "a": [
+          "5",
+          2
+        ],
+        "b": 2,
+        "operation": "multiply"
+      },
+      "_meta": {
+        "title": "输出帧率 = fps × 倍率 (同步改 b)"
+      }
+    }
+  }
+}

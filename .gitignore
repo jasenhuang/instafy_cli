@@ -2,7 +2,6 @@ node_modules/
 dist/
 outputs/
 *.log
-/workflows/
 .DS_Store
 __pycache__/
 *.pyc
