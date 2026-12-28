@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "noctq-v4-01",
+  "workflow": "qwen/NoctQ_V4_workflow.json",
+  "prompt": "Portrait photography of an orange tabby cat wearing sunglasses in a studio, clean softbox lighting, ultra-sharp texture.",
+  "negative_prompt": "",
+  "references": {
+    "images": []
+  },
+  "params": {
+    "width": 736,
+    "height": 1280,
+    "steps": 20,
+    "cfg": 1,
+    "seed": 42
+  }
+}

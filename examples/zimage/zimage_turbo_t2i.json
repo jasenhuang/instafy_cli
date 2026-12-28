@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "zimage-turbo-t2i-01",
+  "workflow": "zimage/zimage_turbo_t2i.json",
+  "prompt": "A serene snowy wooden cabin glowing warmly at twilight, pine trees dusted with fresh snow, ultra-detailed.",
+  "negative_prompt": "",
+  "references": {},
+  "params": {
+    "width": 736,
+    "height": 1280,
+    "steps": 8,
+    "cfg": 1,
+    "seed": 42
+  }
+}

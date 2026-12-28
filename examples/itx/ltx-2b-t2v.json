@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "ltx-2b-t2v-01",
+  "workflow": "itx/ltx-2b-t2v.json",
+  "prompt": "Golden hour ocean waves gently rolling onto a quiet sandy beach, slow dolly-in camera movement, natural cinematic light.",
+  "negative_prompt": "",
+  "references": {},
+  "params": {
+    "width": 768,
+    "height": 512,
+    "steps": 20,
+    "cfg": 3,
+    "fps": 24,
+    "seconds": 5,
+    "seed": 42
+  }
+}

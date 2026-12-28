@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "wan22-14b-i2v-01",
+  "workflow": "wan/wan2_2_14B_i2v.json",
+  "prompt": "Gentle camera push-in as light flickers across the scene, smooth natural motion, cinematic atmosphere.",
+  "negative_prompt": "",
+  "references": {
+    "images": [
+      "inputs/start.png"
+    ]
+  },
+  "params": {
+    "fps": 24,
+    "seconds": 5,
+    "seed": 42
+  }
+}

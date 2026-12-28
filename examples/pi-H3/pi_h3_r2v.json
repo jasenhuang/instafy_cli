@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "pi-h3-r2v-01",
+  "workflow": "pi-H3/pi_h3_r2v.json",
+  "prompt": "Follow the motion of the reference video with the subject from the reference image, crisp detail, natural light.",
+  "references": {
+    "images": [
+      "inputs/reference.png"
+    ],
+    "videos": [
+      "inputs/motion.mp4"
+    ]
+  },
+  "params": {
+    "width": 864,
+    "height": 480,
+    "frames": 124,
+    "seed": 42
+  }
+}

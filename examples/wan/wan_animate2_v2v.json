@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "wan-animate2-v2v-01",
+  "workflow": "wan/wan_animate2_v2v.json",
+  "prompt": "The character from the reference image performs the exact dance and pose from the reference video on a sunlit beach.",
+  "negative_prompt": "",
+  "references": {
+    "images": [
+      "inputs/reference.png"
+    ],
+    "videos": [
+      "inputs/motion.mp4"
+    ]
+  },
+  "params": {
+    "steps": 10,
+    "cfg": 1,
+    "fps": 24,
+    "seconds": 5,
+    "seed": 42
+  }
+}

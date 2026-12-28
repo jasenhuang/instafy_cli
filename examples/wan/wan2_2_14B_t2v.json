@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "wan22-14b-t2v-01",
+  "workflow": "wan/wan2_2_14B_t2v.json",
+  "prompt": "A quiet forest stream with sunlit leaves drifting slowly down the water, smooth handheld camera, natural colors.",
+  "negative_prompt": "",
+  "references": {},
+  "params": {
+    "width": 640,
+    "height": 640,
+    "fps": 24,
+    "seconds": 5,
+    "seed": 42
+  }
+}

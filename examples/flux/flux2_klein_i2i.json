@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "flux2-klein-i2i-01",
+  "workflow": "flux/flux2_klein_i2i.json",
+  "prompt": "Keep the subject from image 1 wearing the outfit from image 2, natural daylight, crisp photographic detail.",
+  "negative_prompt": "",
+  "references": {
+    "images": [
+      "inputs/ref1.png",
+      "inputs/ref2.png"
+    ]
+  },
+  "params": {
+    "width": 1024,
+    "height": 1024,
+    "steps": 8,
+    "cfg": 1,
+    "seed": 42
+  }
+}

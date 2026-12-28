@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "pony-t2i-01",
+  "workflow": "pony/pony_t2i.json",
+  "prompt": "score_9, score_8_up, score_7_up, an origami bird resting on a wooden desk in soft morning sunlight, detailed shadows.",
+  "negative_prompt": "lowres, bad anatomy, blurry, watermark",
+  "references": {},
+  "params": {
+    "width": 512,
+    "height": 768,
+    "steps": 20,
+    "cfg": 7,
+    "seed": 42
+  }
+}

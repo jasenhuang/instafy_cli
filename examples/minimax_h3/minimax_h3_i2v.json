@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "minimax-h3-i2v-01",
+  "workflow": "minimax_h3/minimax_h3_i2v.json",
+  "prompt": "The subject slowly turns toward the camera with a gentle smile, hair moving softly in the breeze, natural daylight.",
+  "references": {
+    "images": [
+      "inputs/start.png"
+    ]
+  },
+  "params": {
+    "steps": 6,
+    "fps": 24,
+    "seconds": 5,
+    "seed": 42
+  }
+}

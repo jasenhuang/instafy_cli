@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "id": "flux1-dev-t2i-01",
+  "workflow": "flux/flux1_dev_t2i.json",
+  "prompt": "A serene snowy wooden cabin under a starry night sky, warm light glowing from the windows, soft cinematic lighting, highly detailed.",
+  "references": {},
+  "params": {
+    "width": 736,
+    "height": 1280,
+    "steps": 20,
+    "cfg": 1,
+    "seed": 42
+  }
+}

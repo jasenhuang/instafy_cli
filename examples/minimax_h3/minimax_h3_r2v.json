@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "minimax-h3-r2v-01",
+  "workflow": "minimax_h3/minimax_h3_r2v.json",
+  "prompt": "Keep the subject identity from the reference image while following the camera movement and motion of the reference video, clean natural lighting.",
+  "references": {
+    "images": [
+      "inputs/reference.png"
+    ],
+    "videos": [
+      "inputs/motion.mp4"
+    ]
+  },
+  "params": {
+    "width": 736,
+    "height": 1280,
+    "steps": 6,
+    "fps": 24,
+    "seconds": 5,
+    "seed": 42
+  }
+}

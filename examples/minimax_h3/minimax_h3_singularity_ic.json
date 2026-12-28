@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "id": "minimax-h3-singularity-ic-01",
+  "workflow": "minimax_h3/minimax_h3_singularity_ic.json",
+  "prompt": "Replace the person in <Video 1> with the subject from <Picture 1>. Keep motion, pose, and camera framing from <Video 1>. Clean natural daylight, accurate skin tone, crisp facial details.",
+  "references": {
+    "images": [
+      "inputs/reference.png"
+    ],
+    "videos": [
+      "inputs/source.mp4"
+    ]
+  },
+  "params": {
+    "width": 640,
+    "height": 1152,
+    "steps": 8,
+    "cfg": 1,
+    "seed": 42,
+    "megapixels": 2.07,
+    "ic_sampler": "up3",
+    "ic_sharp_strength": 0.85,
+    "sol_tau": 1.3
+  }
+}

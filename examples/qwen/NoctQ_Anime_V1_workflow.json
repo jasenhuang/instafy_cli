@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "noctq-anime-v1-01",
+  "workflow": "qwen/NoctQ_Anime_V1_workflow.json",
+  "prompt": "Anime illustration of a traveler standing on a cliff overlooking a lantern-lit harbor at dusk, crisp lineart, vibrant lighting.",
+  "negative_prompt": "",
+  "references": {
+    "images": []
+  },
+  "params": {
+    "width": 736,
+    "height": 1280,
+    "steps": 20,
+    "cfg": 1,
+    "seed": 42
+  }
+}

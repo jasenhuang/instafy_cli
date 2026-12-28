@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "id": "flux2-klein-t2i-01",
+  "workflow": "flux/flux2_klein_t2i.json",
+  "prompt": "A cozy sunlit cafe corner with an espresso cup on a wooden table, shallow depth of field, film photography.",
+  "negative_prompt": "",
+  "references": {},
+  "params": {
+    "width": 1280,
+    "height": 736,
+    "steps": 8,
+    "cfg": 2.5,
+    "seed": 42
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "pi-h3-i2v-01",
+  "workflow": "pi-H3/pi_h3_i2v.json",
+  "prompt": "Smooth natural motion starting from the first frame, subtle breeze and soft daylight, fixed camera.",
+  "references": {
+    "images": [
+      "inputs/start.png"
+    ]
+  },
+  "params": {
+    "width": 864,
+    "height": 480,
+    "frames": 124,
+    "seed": 42
+  }
+}
