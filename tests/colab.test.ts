@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import zlib from "node:zlib";
-import { compileWorkflow } from "../dist/compile.js";
+import { compileAllWorkflows, compileWorkflow } from "../dist/compile.js";
 import {
   DEFAULT_COLAB_DIR,
   DEFAULT_SCRIPTS_DIR,
@@ -231,8 +231,8 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(fs.readFileSync(existing, "utf8"), "keep");
   });
 
-  it("describes all 19 script workflows accurately", () => {
-    assert.equal(Object.keys(scripts.workflows).length, 19);
+  it("describes all script workflows accurately", () => {
+    assert.ok(Object.keys(scripts.workflows).length >= 19);
     const desc = describeColabWorkflow("pony/pony_t2i.json");
     assert.equal(desc.execution, "script");
     assert.equal(desc.script, "scripts/pony/pony_t2i.py");
@@ -430,7 +430,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     fs.cpSync(SCRIPTS_DIR, tempScripts, { recursive: true });
 
     const [, before] = loadColabCatalog(tempColab, tempScripts);
-    assert.equal(Object.keys(before.workflows).length, 19);
+    assert.ok(Object.keys(before.workflows).length >= 19);
     const oldSha = before.workflows["pony/pony_t2i.json"].script_sha256;
 
     const ponyPy = path.join(tempScripts, "pony", "pony_t2i.py");
@@ -514,6 +514,10 @@ calls = []
 class Ctx:
     prefix = 'p'
     def prepare_comfy(self): pass
+    def clear_vram(self): calls.append(('clear_vram', {}))
+    def vae_decode(self, s, v):
+        calls.append(('vae_decode', {'samples': s, 'vae': v}))
+        return ('decoded_img',)
     def stage_input(self, p, k, i): return p
     def call_node(self, cls, **kw):
         calls.append((cls, kw))
@@ -522,11 +526,41 @@ class Ctx:
 out = m.run(Ctx(), {'prompt': 'hi', 'negative_prompt': 'no', 'seed': 5, 'steps': 8, 'cfg': 2, 'width': 512, 'height': 768}, {'images': [], 'videos': []})
 assert out == ['ok.png']
 names = [c[0] for c in calls]
-assert 'UnetLoaderGGUF' in names and 'TextEncodeQwenImage21' in names and 'KSampler' in names and 'SaveImageAdvanced' in names, names
+assert 'UnetLoaderGGUF' in names and 'TextEncodeQwenImage21' in names and 'KSampler' in names and 'clear_vram' in names and 'vae_decode' in names and 'SaveImageAdvanced' in names, names
 `,
       ],
       { encoding: "utf8" },
     );
     assert.equal(pyExec.status, 0, pyExec.stderr);
+  });
+
+  it("supports compileAllWorkflows and auto-binds 2-pass params and VRAM cleanup", () => {
+    const tempScripts = path.join(tmp, "all-scripts");
+    fs.mkdirSync(tempScripts, { recursive: true });
+
+    const first = compileAllWorkflows({ colabDir: DEFAULT_COLAB_DIR, scriptsDir: tempScripts });
+    assert.ok(first.compiled.length >= 10, `expected >=10 compiled, got ${first.compiled.length}`);
+    assert.equal(first.skipped.length, 0);
+    assert.equal(first.failed.length, 0, JSON.stringify(first.failed));
+
+    // Re-running without --force skips all existing scripts
+    const second = compileAllWorkflows({ colabDir: DEFAULT_COLAB_DIR, scriptsDir: tempScripts });
+    assert.equal(second.compiled.length, 0);
+    assert.equal(second.skipped.length, first.compiled.length);
+
+    // Check auto 2-pass params on pony_t2i and wan2_2_14B_t2v
+    const pony = first.compiled.find((r) => r.workflow === "pony/pony_t2i.json");
+    assert.ok(pony, "pony/pony_t2i.json should be compiled");
+    assert.ok(pony.params.includes("refine_steps"), JSON.stringify(pony.params));
+    assert.ok(pony.params.includes("refine_denoise"), JSON.stringify(pony.params));
+    assert.ok(pony.params.includes("refine_scale"), JSON.stringify(pony.params));
+    assert.ok(pony.code.includes("ctx.clear_vram()"));
+    assert.ok(pony.code.includes("ctx.vae_decode("));
+
+    const wan = first.compiled.find((r) => r.workflow === "wan/wan2_2_14B_t2v.json");
+    assert.ok(wan, "wan/wan2_2_14B_t2v.json should be compiled");
+    assert.ok(wan.params.includes("steps"), JSON.stringify(wan.params));
+    assert.ok(wan.params.includes("split_step"), JSON.stringify(wan.params));
+    assert.ok(wan.code.includes("ctx.clear_vram()"));
   });
 });

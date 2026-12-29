@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 qwen/qwen_image_2_1_image_edit.json",
   "source": "qwen/qwen_image_2_1_image_edit.json",
-  "syncedAt": "2026-12-25T11:37:23.582Z",
+  "syncedAt": "2026-12-29T03:38:16.994Z",
   "bindings": {
     "output": [
       "461",
@@ -39,6 +39,42 @@
     ],
     "image1": [
       "470",
+      "image"
+    ],
+    "image2": [
+      "489",
+      "image"
+    ],
+    "image3": [
+      "487",
+      "image"
+    ],
+    "image4": [
+      "488",
+      "image"
+    ],
+    "image5": [
+      "491",
+      "image"
+    ],
+    "image6": [
+      "492",
+      "image"
+    ],
+    "image7": [
+      "493",
+      "image"
+    ],
+    "image8": [
+      "494",
+      "image"
+    ],
+    "image9": [
+      "495",
+      "image"
+    ],
+    "image10": [
+      "496",
       "image"
     ]
   },
@@ -200,6 +236,42 @@
         "vae": [
           "479",
           0
+        ],
+        "images.image_8": [
+          "494",
+          0
+        ],
+        "images.image_9": [
+          "495",
+          0
+        ],
+        "images.image_10": [
+          "496",
+          0
+        ],
+        "images.image_2": [
+          "489",
+          0
+        ],
+        "images.image_3": [
+          "487",
+          0
+        ],
+        "images.image_4": [
+          "488",
+          0
+        ],
+        "images.image_5": [
+          "491",
+          0
+        ],
+        "images.image_6": [
+          "492",
+          0
+        ],
+        "images.image_7": [
+          "493",
+          0
         ]
       },
       "_meta": {
@@ -213,6 +285,87 @@
       },
       "_meta": {
         "title": "UnetLoaderGGUF"
+      }
+    },
+    "487": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image3"
+      }
+    },
+    "488": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image4"
+      }
+    },
+    "489": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": "pink_hair_mech_arms_ref.png"
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
+    "491": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image5"
+      }
+    },
+    "492": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image6"
+      }
+    },
+    "493": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image7"
+      }
+    },
+    "494": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image8"
+      }
+    },
+    "495": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image9"
+      }
+    },
+    "496": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image10"
       }
     },
     "497": {

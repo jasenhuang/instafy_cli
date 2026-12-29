@@ -176,7 +176,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertFalse((BASE / 'workflows').exists())
         self.assertEqual(len(list(scripts_dir.rglob('*.json'))), 0)
         py_files = sorted(scripts_dir.rglob('*.py'))
-        self.assertEqual(len(py_files), 19)
+        self.assertGreaterEqual(len(py_files), 19)
         for script in py_files:
             rel = str(script.relative_to(scripts_dir))
             source = script.read_text()

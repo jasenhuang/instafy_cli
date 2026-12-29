@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 minimax_h3/minimax_h3_i2v.json",
   "source": "minimax_h3/minimax_h3_i2v.json",
-  "syncedAt": "2026-12-25T11:37:23.540Z",
+  "syncedAt": "2026-12-29T03:38:16.948Z",
   "bindings": {
     "output": [
       "92",
@@ -31,6 +31,10 @@
     ],
     "image1": [
       "114",
+      "image"
+    ],
+    "image2": [
+      "142",
       "image"
     ]
   },
@@ -98,7 +102,7 @@
       "class_type": "VAEDecode",
       "inputs": {
         "samples": [
-          "149",
+          "151",
           0
         ],
         "vae": [
@@ -259,6 +263,10 @@
         "first_frame": [
           "114",
           0
+        ],
+        "last_frame": [
+          "142",
+          0
         ]
       },
       "_meta": {
@@ -319,6 +327,15 @@
         "title": "LoraLoaderModelOnly"
       }
     },
+    "142": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
     "143": {
       "class_type": "GetImageSize",
       "inputs": {
@@ -338,24 +355,6 @@
       },
       "_meta": {
         "title": "instafy:fps"
-      }
-    },
-    "149": {
-      "class_type": "MinimaxH3LatentUpscaler3D",
-      "inputs": {
-        "model_name": "minimax_h3_latent_upscaler_3d_fp16.safetensors",
-        "mode": "scale by multiplier",
-        "mode.scale": 1.5,
-        "align": 32,
-        "device": "cuda",
-        "precision": "fp16",
-        "latent": [
-          "151",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "MinimaxH3LatentUpscaler3D"
       }
     },
     "151": {

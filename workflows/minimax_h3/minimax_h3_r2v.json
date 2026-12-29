@@ -3,7 +3,7 @@
   "kind": "video",
   "description": "同步自 minimax_h3/minimax_h3_r2v.json",
   "source": "minimax_h3/minimax_h3_r2v.json",
-  "syncedAt": "2026-12-25T11:37:23.545Z",
+  "syncedAt": "2026-12-29T03:38:16.951Z",
   "bindings": {
     "output": [
       "92",
@@ -41,9 +41,61 @@
       "137",
       "image"
     ],
+    "image2": [
+      "155",
+      "image"
+    ],
+    "image3": [
+      "161",
+      "image"
+    ],
+    "image4": [
+      "162",
+      "image"
+    ],
+    "image5": [
+      "167",
+      "image"
+    ],
+    "image6": [
+      "164",
+      "image"
+    ],
+    "image7": [
+      "165",
+      "image"
+    ],
+    "image8": [
+      "166",
+      "image"
+    ],
+    "image9": [
+      "163",
+      "image"
+    ],
     "video1": [
       "156",
       "file"
+    ],
+    "video2": [
+      "157",
+      "file"
+    ],
+    "video3": [
+      "158",
+      "file"
+    ],
+    "audio1": [
+      "168",
+      "audio"
+    ],
+    "audio2": [
+      "169",
+      "audio"
+    ],
+    "audio3": [
+      "170",
+      "audio"
     ]
   },
   "graph": {
@@ -101,7 +153,7 @@
       "class_type": "VAEDecode",
       "inputs": {
         "samples": [
-          "182",
+          "183",
           0
         ],
         "vae": [
@@ -296,13 +348,73 @@
           "137",
           0
         ],
+        "ref_images.ref_image_1": [
+          "155",
+          0
+        ],
+        "ref_images.ref_image_2": [
+          "161",
+          0
+        ],
+        "ref_images.ref_image_3": [
+          "162",
+          0
+        ],
+        "ref_images.ref_image_4": [
+          "167",
+          0
+        ],
+        "ref_images.ref_image_5": [
+          "164",
+          0
+        ],
+        "ref_images.ref_image_6": [
+          "165",
+          0
+        ],
+        "ref_images.ref_image_7": [
+          "166",
+          0
+        ],
+        "ref_images.ref_image_8": [
+          "163",
+          0
+        ],
         "ref_videos.ref_video_0": [
           "173",
+          0
+        ],
+        "ref_videos.ref_video_1": [
+          "175",
+          0
+        ],
+        "ref_videos.ref_video_2": [
+          "177",
           0
         ],
         "ref_video_audios.ref_video_audio_0": [
           "173",
           2
+        ],
+        "ref_video_audios.ref_video_audio_1": [
+          "175",
+          2
+        ],
+        "ref_video_audios.ref_video_audio_2": [
+          "177",
+          2
+        ],
+        "ref_audios.ref_audio_0": [
+          "168",
+          0
+        ],
+        "ref_audios.ref_audio_1": [
+          "169",
+          0
+        ],
+        "ref_audios.ref_audio_2": [
+          "170",
+          0
         ]
       },
       "_meta": {
@@ -402,6 +514,15 @@
         "title": "LoraLoaderModelOnly"
       }
     },
+    "155": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image2"
+      }
+    },
     "156": {
       "class_type": "LoadVideo",
       "inputs": {
@@ -409,6 +530,114 @@
       },
       "_meta": {
         "title": "instafy:video1"
+      }
+    },
+    "157": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": ""
+      },
+      "_meta": {
+        "title": "instafy:video2"
+      }
+    },
+    "158": {
+      "class_type": "LoadVideo",
+      "inputs": {
+        "file": ""
+      },
+      "_meta": {
+        "title": "instafy:video3"
+      }
+    },
+    "161": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image3"
+      }
+    },
+    "162": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image4"
+      }
+    },
+    "163": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image9"
+      }
+    },
+    "164": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image6"
+      }
+    },
+    "165": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image7"
+      }
+    },
+    "166": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image8"
+      }
+    },
+    "167": {
+      "class_type": "LoadImage",
+      "inputs": {
+        "image": ""
+      },
+      "_meta": {
+        "title": "instafy:image5"
+      }
+    },
+    "168": {
+      "class_type": "LoadAudio",
+      "inputs": {
+        "audio": ""
+      },
+      "_meta": {
+        "title": "instafy:audio1"
+      }
+    },
+    "169": {
+      "class_type": "LoadAudio",
+      "inputs": {
+        "audio": ""
+      },
+      "_meta": {
+        "title": "instafy:audio2"
+      }
+    },
+    "170": {
+      "class_type": "LoadAudio",
+      "inputs": {
+        "audio": ""
+      },
+      "_meta": {
+        "title": "instafy:audio3"
       }
     },
     "172": {
@@ -445,6 +674,74 @@
         "title": "fit video1"
       }
     },
+    "174": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "157",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "GetVideoComponents"
+      }
+    },
+    "175": {
+      "class_type": "H3VideoFit",
+      "inputs": {
+        "mode": "trim tail (default)",
+        "max_frames": 150,
+        "fps": [
+          "174",
+          2
+        ],
+        "images": [
+          "174",
+          0
+        ],
+        "audio": [
+          "174",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "fit video2"
+      }
+    },
+    "176": {
+      "class_type": "GetVideoComponents",
+      "inputs": {
+        "video": [
+          "158",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "GetVideoComponents"
+      }
+    },
+    "177": {
+      "class_type": "H3VideoFit",
+      "inputs": {
+        "mode": "trim tail (default)",
+        "max_frames": 150,
+        "fps": [
+          "176",
+          2
+        ],
+        "images": [
+          "176",
+          0
+        ],
+        "audio": [
+          "176",
+          1
+        ]
+      },
+      "_meta": {
+        "title": "fit video3"
+      }
+    },
     "179": {
       "class_type": "InstafySize",
       "inputs": {
@@ -462,24 +759,6 @@
       },
       "_meta": {
         "title": "instafy:fps"
-      }
-    },
-    "182": {
-      "class_type": "MinimaxH3LatentUpscaler3D",
-      "inputs": {
-        "model_name": "minimax_h3_latent_upscaler_3d_fp16.safetensors",
-        "mode": "scale by multiplier",
-        "mode.scale": 1.5,
-        "align": 32,
-        "device": "cuda",
-        "precision": "fp16",
-        "latent": [
-          "183",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "MinimaxH3LatentUpscaler3D"
       }
     },
     "183": {

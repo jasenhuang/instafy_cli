@@ -3,8 +3,12 @@
   "kind": "video",
   "description": "同步自 pi-H3/pi_h3_i2v.json",
   "source": "pi-H3/pi_h3_i2v.json",
-  "syncedAt": "2026-12-25T11:37:23.553Z",
+  "syncedAt": "2026-12-29T03:38:16.967Z",
   "bindings": {
+    "output": [
+      "66",
+      "filename_prefix"
+    ],
     "steps": [
       "58",
       "value"
@@ -176,18 +180,6 @@
         "title": "SamplerCustomAdvanced"
       }
     },
-    "12": {
-      "class_type": "DWD Decode",
-      "inputs": {
-        "samples": [
-          "61",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "DWD Decode"
-      }
-    },
     "13": {
       "class_type": "VAEDecodeAudio",
       "inputs": {
@@ -221,7 +213,7 @@
     "41": {
       "class_type": "Load LakonLab Adapter",
       "inputs": {
-        "adapter_name": "pi_h3_2step_dwd_adapter_int8_convrot.safetensors",
+        "adapter_name": "pi_h3_2step_adapter.safetensors",
         "adapter_strength": 1,
         "model": [
           "51",
@@ -239,72 +231,6 @@
       },
       "_meta": {
         "title": "instafy:image1"
-      }
-    },
-    "43": {
-      "class_type": "ImageFromBatch",
-      "inputs": {
-        "batch_index": 0,
-        "length": [
-          "50",
-          1
-        ],
-        "image": [
-          "12",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "ImageFromBatch"
-      }
-    },
-    "46": {
-      "class_type": "VHS_VideoCombine",
-      "inputs": {
-        "frame_rate": [
-          "49",
-          0
-        ],
-        "loop_count": 0,
-        "filename_prefix": "video/pi-h3",
-        "format": "video/h265-mp4",
-        "pix_fmt": "yuv420p",
-        "crf": 22,
-        "save_metadata": false,
-        "pingpong": false,
-        "save_output": true,
-        "videopreview": {
-          "hidden": false,
-          "paused": false,
-          "params": {
-            "filename": "pi-h3_00001-audio.mp4",
-            "subfolder": "video",
-            "type": "output",
-            "format": "video/h265-mp4",
-            "frame_rate": 24,
-            "workflow": "pi-h3_00001.png",
-            "fullpath": "/root/ComfyUI/output/video/pi-h3_00001-audio.mp4",
-            "metadata": {
-              "kind": "video",
-              "width": 768,
-              "height": 1376,
-              "duration": 15.083333333333334,
-              "fps": 24,
-              "frame_count": 362
-            }
-          }
-        },
-        "images": [
-          "43",
-          0
-        ],
-        "audio": [
-          "13",
-          0
-        ]
-      },
-      "_meta": {
-        "title": "H.265 MP4 · 720×1280 · 24fps · 10s"
       }
     },
     "47": {
@@ -422,6 +348,55 @@
       },
       "_meta": {
         "title": "LTXVSeparateAVLatent"
+      }
+    },
+    "65": {
+      "class_type": "CreateVideo",
+      "inputs": {
+        "fps": 24,
+        "bit_depth": 8,
+        "color_space": "sRGB",
+        "chroma_subsampling": "none",
+        "codec": "none",
+        "images": [
+          "67",
+          0
+        ],
+        "audio": [
+          "13",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "CreateVideo"
+      }
+    },
+    "66": {
+      "class_type": "SaveVideo",
+      "inputs": {
+        "filename_prefix": "video/MiniMax_H3",
+        "format": "auto",
+        "format.codec": "auto",
+        "codec": "auto",
+        "video": [
+          "65",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "SaveVideo"
+      }
+    },
+    "67": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "61",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "VAEDecode"
       }
     }
   }

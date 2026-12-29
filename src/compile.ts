@@ -14,9 +14,11 @@ import {
   type ScriptParamSpec,
   type SourcesConfig,
 } from "./colab-package.js";
-import { findWorkflow, MEDIA_PARAMS, type Binding, type ParamKey } from "./workflows.js";
+import { findWorkflow, loadBuiltinWorkflows, MEDIA_PARAMS, type Binding, type ParamKey } from "./workflows.js";
 
 const VIDEO_SAVE_NODES = new Set(["SaveVideo", "VHS_VideoCombine", "SaveAnimatedWEBP", "SaveAnimatedWEBM"]);
+const MODEL_LOADER_NODES = new Set(["UNETLoader", "UnetLoaderGGUF", "UnetLoaderGGUFAdvanced", "CheckpointLoaderSimple"]);
+const SAMPLER_NODES = new Set(["KSampler", "KSamplerAdvanced", "SamplerCustom", "SamplerCustomAdvanced", "MiniMaxH3Director"]);
 const PRIMITIVE_NODES = new Set([
   "PrimitiveInt",
   "PrimitiveFloat",
@@ -89,6 +91,12 @@ export interface CompileWorkflowResult {
   missingModels: string[];
   plugins: string[];
   warnings: string[];
+}
+
+export interface CompileAllResult {
+  compiled: CompileWorkflowResult[];
+  skipped: Array<{ workflow: string; scriptPath: string; reason: string }>;
+  failed: Array<{ workflow: string; error: string }>;
 }
 
 function isLink(value: unknown): value is [string, number] {
@@ -387,30 +395,102 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
   registerOverride(negativeBinding, "negative_prompt");
 
   const paramSpecs: Record<string, ScriptParamSpec> = {};
-  const scalarDecls: Array<{ key: ScalarParamKey; defaultVal: unknown }> = [];
+  const scalarDecls: Array<{ key: string; defaultVal: unknown }> = [];
+  const declareParam = (key: string, spec: ScriptParamSpec, defaultVal: unknown) => {
+    if (!(key in paramSpecs)) {
+      paramSpecs[key] = spec;
+      scalarDecls.push({ key, defaultVal });
+    }
+  };
+  const bindNumericTarget = (nodeId: string, field: string, key: string, spec: ScriptParamSpec): boolean => {
+    const node = graph[nodeId];
+    if (!node || !(field in node.inputs)) return false;
+    const rawVal = node.inputs[field];
+    let targetNode = nodeId;
+    let targetField = field;
+    let literal: unknown = rawVal;
+    if (isLink(rawVal)) {
+      const upstream = graph[rawVal[0]];
+      if (upstream && PRIMITIVE_NODES.has(upstream.class_type) && "value" in upstream.inputs && !isLink(upstream.inputs.value)) {
+        targetNode = rawVal[0];
+        targetField = "value";
+        literal = upstream.inputs.value;
+      } else if (reachableSet.has(rawVal[0])) {
+        const mapKey = `${nodeId}\0${field}`;
+        if (overrideMap.has(mapKey)) return false;
+        declareParam(key, spec, null);
+        overrideMap.set(mapKey, `(${key} if ${key} is not None else ${pyVar(rawVal[0])}[${rawVal[1]}])`);
+        return true;
+      } else {
+        return false;
+      }
+    }
+    if (typeof literal !== "number" || !Number.isFinite(literal)) return false;
+    const mapKey = `${targetNode}\0${targetField}`;
+    if (overrideMap.has(mapKey) && overrideMap.get(mapKey) !== key) return false;
+    declareParam(key, spec, literal);
+    overrideMap.set(mapKey, key);
+    return true;
+  };
 
   for (const key of SCALAR_PARAM_KEYS) {
     const b = activeBinding(key);
     if (!b) continue;
     const rawVal = graph[b[0]].inputs[b[1]];
     const defaultVal = typeof rawVal === "number" && Number.isFinite(rawVal) ? rawVal : key === "seed" ? 42 : 1;
-    paramSpecs[key] = defaultParamSpec(key, isH3);
-    scalarDecls.push({ key, defaultVal });
+    declareParam(key, defaultParamSpec(key, isH3), defaultVal);
     registerOverride(b, key);
+  }
+
+  // Auto-detect common 2-pass / upscale / split-step parameters so compiled scripts
+  // read both 1st-pass and 2nd-pass settings directly from task.json without manual edits.
+  const ksamplers = ordered.filter((id) => graph[id].class_type === "KSampler");
+  if (ksamplers.length >= 2) {
+    const second = ksamplers[1];
+    bindNumericTarget(second, "steps", "refine_steps", { type: "integer", min: 1, max: 10000 });
+    bindNumericTarget(second, "denoise", "refine_denoise", { type: "number", min: 0, max: 1 });
+    const upscaleNode = ordered.find(
+      (id) => graph[id].class_type === "LatentUpscaleBy" || graph[id].class_type === "ImageScaleBy",
+    );
+    if (upscaleNode) {
+      bindNumericTarget(upscaleNode, "scale_by", "refine_scale", { type: "number", min: 1, max: 4 });
+    }
+  }
+
+  const advSamplers = ordered.filter((id) => graph[id].class_type === "KSamplerAdvanced");
+  if (advSamplers.length >= 2) {
+    for (const id of advSamplers) {
+      bindNumericTarget(id, "steps", "steps", { type: "integer", min: 2, max: 1000 });
+      bindNumericTarget(id, "cfg", "cfg", { type: "number", min: 0, max: 30 });
+    }
+    bindNumericTarget(advSamplers[0], "end_at_step", "split_step", { type: "integer", min: 1, max: 1000 });
+    bindNumericTarget(advSamplers[1], "start_at_step", "split_step", { type: "integer", min: 1, max: 1000 });
+  }
+
+  for (const id of ordered) {
+    const ct = graph[id].class_type;
+    if (ct === "MiniMaxH3DirectorRefine") {
+      bindNumericTarget(id, "megapixels", "megapixels", { type: "number", min: 0.1, max: 16 });
+      bindNumericTarget(id, "refine_passes", "refine_passes", { type: "integer", min: 1, max: 4 });
+      bindNumericTarget(id, "denoise", "refine_denoise", { type: "number", min: 0.01, max: 1 });
+      const sigmasLink = graph[id].inputs.sigmas;
+      if (isLink(sigmasLink) && graph[sigmasLink[0]]?.class_type === "BasicScheduler") {
+        bindNumericTarget(sigmasLink[0], "steps", "refine_steps", { type: "integer", min: 1, max: 100 });
+        bindNumericTarget(sigmasLink[0], "denoise", "refine_denoise", { type: "number", min: 0.01, max: 1 });
+      }
+    } else if (ct === "H3UpscaleSizeLD") {
+      bindNumericTarget(id, "megapixels", "megapixels", { type: "number", min: 0.05, max: 16 });
+    } else if (ct === "MinimaxH3LatentUpscaler3D") {
+      bindNumericTarget(id, "scale", "upscale_scale", { type: "number", min: 1, max: 4 });
+    }
   }
 
   // Also detect InstafySize nodes even if width/height wasn't explicitly bound
   const instafySizeNodes = ordered.filter((id) => graph[id].class_type === "InstafySize");
   if (instafySizeNodes.length > 0) {
     const first = graph[instafySizeNodes[0]];
-    if (!paramSpecs.width) {
-      paramSpecs.width = defaultParamSpec("width", isH3);
-      scalarDecls.push({ key: "width", defaultVal: Number(first.inputs.width) || 1024 });
-    }
-    if (!paramSpecs.height) {
-      paramSpecs.height = defaultParamSpec("height", isH3);
-      scalarDecls.push({ key: "height", defaultVal: Number(first.inputs.height) || 1024 });
-    }
+    declareParam("width", defaultParamSpec("width", isH3), Number(first.inputs.width) || 1024);
+    declareParam("height", defaultParamSpec("height", isH3), Number(first.inputs.height) || 1024);
   }
 
   const { models, missingModels, plugins } = detectModelsAndPlugins(graph, ordered, sourcesCfg);
@@ -466,10 +546,25 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
 
   // Track nodes whose Python variable may be None (optional media loaders)
   const optionalNodes = new Set<string>();
+  let seenSampler = false;
+  let clearedSinceLastSampler = false;
 
   for (const id of ordered) {
     const node: PromptNode = graph[id];
     const v = pyVar(id);
+
+    // Auto-insert VRAM cleanup between heavy stages (2nd model load, VAE decode, RIFE)
+    if (
+      seenSampler &&
+      !clearedSinceLastSampler &&
+      (MODEL_LOADER_NODES.has(node.class_type) ||
+        node.class_type === "VAEDecode" ||
+        node.class_type === "VAEDecodeTiled" ||
+        node.class_type === "FrameInterpolationModelLoader")
+    ) {
+      lines.push("    ctx.clear_vram()");
+      clearedSinceLastSampler = true;
+    }
 
     // 1. InstafySize -> pure Python tuple (width, height)
     if (node.class_type === "InstafySize") {
@@ -532,6 +627,32 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
       requiredPairs.push({ field, expr: pyLiteral(val) });
     }
 
+    // Emit OOM-safe helpers for VAEDecode and FrameInterpolate
+    if (
+      node.class_type === "VAEDecode" &&
+      optionalPairs.length === 0 &&
+      requiredPairs.some((p) => p.field === "samples") &&
+      requiredPairs.some((p) => p.field === "vae")
+    ) {
+      const samplesExpr = requiredPairs.find((p) => p.field === "samples")!.expr;
+      const vaeExpr = requiredPairs.find((p) => p.field === "vae")!.expr;
+      lines.push(`    ${v} = ctx.vae_decode(${samplesExpr}, ${vaeExpr})`);
+      continue;
+    }
+
+    if (
+      node.class_type === "FrameInterpolate" &&
+      optionalPairs.length === 0 &&
+      requiredPairs.some((p) => p.field === "interp_model") &&
+      requiredPairs.some((p) => p.field === "images")
+    ) {
+      const modelExpr = requiredPairs.find((p) => p.field === "interp_model")!.expr;
+      const imagesExpr = requiredPairs.find((p) => p.field === "images")!.expr;
+      const multExpr = requiredPairs.find((p) => p.field === "multiplier")?.expr ?? "2";
+      lines.push(`    ${v} = (ctx.interpolate_chunked(${modelExpr}, ${imagesExpr}, multiplier=${multExpr}),)`);
+      continue;
+    }
+
     const needsDict =
       optionalPairs.length > 0 || requiredPairs.some((p) => !isPyIdentifier(p.field));
 
@@ -555,6 +676,11 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
         lines.push(`        ${field}=${expr},`);
       }
       lines.push("    )");
+    }
+
+    if (SAMPLER_NODES.has(node.class_type)) {
+      seenSampler = true;
+      clearedSinceLastSampler = false;
     }
   }
 
@@ -585,4 +711,42 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
     plugins,
     warnings,
   };
+}
+
+/**
+ * Compile all synced local workflows under `workflows/` into `scripts/`.
+ * Existing scripts are skipped unless `opts.force` is true.
+ */
+export function compileAllWorkflows(opts: CompileWorkflowOptions = {}): CompileAllResult {
+  const scriptsRoot = opts.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
+  const workflows = [...loadBuiltinWorkflows().values()].sort((a, b) =>
+    (a.source ?? a.name).localeCompare(b.source ?? b.name),
+  );
+  const compiled: CompileWorkflowResult[] = [];
+  const skipped: Array<{ workflow: string; scriptPath: string; reason: string }> = [];
+  const failed: Array<{ workflow: string; error: string }> = [];
+
+  for (const wf of workflows) {
+    const spec = wf.source ?? `${wf.name}.json`;
+    let workflowName: string;
+    try {
+      workflowName = normalizeWorkflowName(spec);
+    } catch (err) {
+      failed.push({ workflow: spec, error: (err as Error).message });
+      continue;
+    }
+    const scriptRel = workflowName.replace(/\.json$/i, ".py");
+    const scriptPath = pathIn(scriptsRoot, scriptRel);
+    if (!opts.force && fs.existsSync(scriptPath)) {
+      skipped.push({ workflow: workflowName, scriptPath, reason: "already exists (use --force to overwrite)" });
+      continue;
+    }
+    try {
+      compiled.push(compileWorkflow(spec, opts));
+    } catch (err) {
+      failed.push({ workflow: workflowName, error: (err as Error).message });
+    }
+  }
+
+  return { compiled, skipped, failed };
 }

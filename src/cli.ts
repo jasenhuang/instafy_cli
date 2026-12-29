@@ -3,7 +3,8 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { ComfyClient, ComfyError, assertSuccess, collectOutputs, type HistoryEntry, type QueueState } from "./client.js";
 import { COLAB_HELP, ColabUsageError, runColabCli } from "./colab.js";
-import { compileWorkflow } from "./compile.js";
+import { compileAllWorkflows, compileWorkflow } from "./compile.js";
+import { runSubmitCli, SUBMIT_HELP, SubmitUsageError } from "./submit.js";
 import {
   applyDirectorInputs,
   directorTaskKey,
@@ -36,7 +37,7 @@ import {
 
 class UsageError extends Error {}
 
-const BOOLEAN_FLAGS = new Set(["help", "json", "dry-run", "force", "prune", "async", "wait", "no-runner"]);
+const BOOLEAN_FLAGS = new Set(["help", "json", "dry-run", "force", "prune", "async", "wait", "no-runner", "all"]);
 const ALIASES: Record<string, string> = {
   p: "prompt",
   r: "ref",
@@ -95,6 +96,7 @@ interface Options {
   dryRun?: boolean;
   force?: boolean;
   prune?: boolean;
+  all?: boolean;
   async?: boolean;
   wait?: boolean;
 }
@@ -107,6 +109,7 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   instafy run <工作流> [选项]       指定工作流生成（名称或相对路径）
   instafy compile <工作流> [选项]   将本地 workflows/ 中已同步的工作流编译为 scripts/*.py
   instafy pack <task.json> [选项]   解析 task.json，将工作流与依赖素材打包为可独立运行的 ZIP
+  instafy submit <zip...> [选项]    提交任务包到 --colab 或 --ssh <host> 执行（见 instafy submit --help）
   instafy workflows                列出可用工作流
   instafy status <任务id> [--wait]  按 prompt_id 查询进度（--wait 等完成并下载结果）
   instafy sync [选项]              同步 ComfyUI 工作流并转成 API 格式
@@ -133,9 +136,12 @@ const HELP = `instafy — 调用 ComfyUI 生成图片 / 视频
   -h, --help                显示帮助
 
 compile 选项（将本地已同步的 workflows/*.json 编译成 scripts/*.py）:
-  instafy compile <工作流> [--force] [--dry-run]
+  instafy compile <工作流> [--force] [--dry-run] [--json]
+  instafy compile --all [--force] [--dry-run] [--json]
+      --all                 批量编译 workflows/ 下全部未编译工作流（已有脚本默认跳过）
       --force               覆盖已存在的同名脚本
       --dry-run             只预览编译结果与依赖检测，不写文件
+      --json                以 JSON 格式输出详情
 
 pack 选项（解析 task.json，将 scripts/ 对应工作流与依赖素材打包为统一 ZIP）:
   instafy pack <task.json> [-o out.zip] [--no-runner] [--json]
@@ -178,6 +184,8 @@ sync 选项:
   instafy video -rv ./pose.mp4 -ra ./bgm.mp3 --ref ./first.png "镜头跟随人物"
   instafy compile qwen/qwen_image_2_1_t2i
   instafy pack ./my-task.json -o ./my-task.zip
+  instafy submit ./my-task.zip --ssh novel
+  instafy submit ./my-task.zip --colab --gpu A100
   instafy video -p "海边日落" -a            # 提交即返回任务 id
   instafy status 3f1c0d2e --wait          # 轮询到底并下载结果
 `;
@@ -211,6 +219,7 @@ function parseArgs(argv: string[]): Options {
       else if (name === "dry-run") opts.dryRun = true;
       else if (name === "force") opts.force = true;
       else if (name === "prune") opts.prune = true;
+      else if (name === "all") opts.all = true;
       else if (name === "async") opts.async = true;
       else if (name === "wait") opts.wait = true;
       else if (name === "no-runner") opts.noRunner = true;
@@ -560,31 +569,101 @@ async function reportStatus(opts: Options): Promise<void> {
 }
 
 async function runCompile(opts: Options): Promise<void> {
+  if (opts.all) {
+    if (opts.positional.length > 0) {
+      throw new UsageError("instafy compile --all 不需要指定单个工作流名称");
+    }
+    const res = compileAllWorkflows({ force: opts.force, dryRun: opts.dryRun });
+    if (opts.json) {
+      process.stdout.write(
+        JSON.stringify(
+          {
+            written: !opts.dryRun,
+            compiled: res.compiled.map((r) => ({
+              workflow: r.workflow,
+              script: `scripts/${r.scriptRel}`,
+              params: r.params,
+              missing_models_in_sources: r.missingModels,
+              warnings: r.warnings,
+            })),
+            skipped: res.skipped.map((s) => s.workflow),
+            failed: res.failed,
+          },
+          null,
+          2,
+        ) + "\n",
+      );
+      if (res.failed.length > 0) process.exitCode = 1;
+      return;
+    }
+
+    const dryNote = opts.dryRun ? "（--dry-run，未写入文件）" : "";
+    const skipHint = res.skipped.length > 0 && !opts.force ? "，已存在脚本默认跳过（--force 可覆盖）" : "";
+    process.stdout.write(
+      `批量编译：新增/更新 ${res.compiled.length} / 跳过 ${res.skipped.length} / 失败 ${res.failed.length}${dryNote}${skipHint}\n`,
+    );
+    for (const r of res.compiled) {
+      process.stdout.write(`  + ${r.workflow}  ->  scripts/${r.scriptRel}\n`);
+      if (r.params.length > 0) {
+        process.stdout.write(`      参数: ${r.params.join(", ")}\n`);
+      }
+      for (const w of r.warnings) {
+        process.stdout.write(`      警告: ${w}\n`);
+      }
+    }
+    for (const f of res.failed) {
+      log(`  ! ${f.workflow}: ${f.error}`);
+    }
+    const missing = [...new Set(res.compiled.flatMap((r) => r.missingModels))].sort();
+    if (missing.length > 0) {
+      log(
+        `\n提示：以下 ${missing.length} 个模型尚未在 colab/sources.json 中登记（仅 Colab 下载需要）：\n` +
+          missing.map((m) => `  - ${m}`).join("\n"),
+      );
+    }
+    if (res.failed.length > 0) {
+      process.exitCode = 1;
+    }
+    return;
+  }
+
   const source = opts.positional[0];
   if (!source) {
-    throw new UsageError("用法: instafy compile <工作流> [--force] [--dry-run]");
+    throw new UsageError("用法: instafy compile <工作流> [--force] [--dry-run] [--json] 或 instafy compile --all [--force] [--dry-run] [--json]");
   }
   const res = compileWorkflow(source, { force: opts.force, dryRun: opts.dryRun });
-  process.stdout.write(
-    JSON.stringify(
-      {
-        workflow: res.workflow,
-        script: res.scriptPath,
-        written: !opts.dryRun,
-        params: res.params,
-        references: res.references,
-        models: res.models,
-        missing_models_in_sources: res.missingModels,
-        plugins: res.plugins,
-        warnings: res.warnings,
-      },
-      null,
-      2,
-    ) + "\n",
-  );
+  if (opts.json) {
+    process.stdout.write(
+      JSON.stringify(
+        {
+          workflow: res.workflow,
+          script: res.scriptPath,
+          written: !opts.dryRun,
+          params: res.params,
+          references: res.references,
+          models: res.models,
+          missing_models_in_sources: res.missingModels,
+          plugins: res.plugins,
+          warnings: res.warnings,
+        },
+        null,
+        2,
+      ) + "\n",
+    );
+    return;
+  }
+
+  const dryNote = opts.dryRun ? "（--dry-run，未写入文件）" : "";
+  process.stdout.write(`已编译: ${res.workflow}  ->  scripts/${res.scriptRel}${dryNote}\n`);
+  process.stdout.write(`  参数: ${res.params.length > 0 ? res.params.join(", ") : "无"}\n`);
+  const refParts: string[] = [];
+  if (res.references.images.max > 0) refParts.push(`images ${res.references.images.min}..${res.references.images.max}`);
+  if (res.references.videos.max > 0) refParts.push(`videos ${res.references.videos.min}..${res.references.videos.max}`);
+  if (refParts.length > 0) process.stdout.write(`  参考: ${refParts.join(", ")}\n`);
+  process.stdout.write(`  模型: ${res.models.length} 个${res.plugins.length > 0 ? `，插件: ${res.plugins.join(", ")}` : ""}\n`);
   if (res.missingModels.length > 0) {
     log(
-      `提示：以下模型尚未在 colab/sources.json 中登记，请补齐 bytes/sha256/sources 后再打包运行：\n` +
+      `\n提示：以下 ${res.missingModels.length} 个模型尚未在 colab/sources.json 中登记（仅 Colab 下载需要）：\n` +
         res.missingModels.map((m) => `  - ${m}`).join("\n"),
     );
   }
@@ -700,6 +779,10 @@ async function main(): Promise<void> {
     await runColabCli(rawArgv.slice(1));
     return;
   }
+  if (rawArgv[0] === "submit") {
+    await runSubmitCli(rawArgv.slice(1));
+    return;
+  }
   const opts = parseArgs(rawArgv);
   if (opts.help || !opts.command) {
     process.stdout.write(HELP);
@@ -728,7 +811,7 @@ async function main(): Promise<void> {
       return runSync(opts);
     default:
       throw new UsageError(
-        `未知命令 "${opts.command}"，可用: image / video / run / compile / pack / workflows / status / sync / colab`,
+        `未知命令 "${opts.command}"，可用: image / video / run / compile / pack / submit / workflows / status / sync / colab`,
       );
   }
 }
@@ -736,6 +819,9 @@ async function main(): Promise<void> {
 main().catch((err) => {
   if (err instanceof ColabUsageError) {
     process.stderr.write(`错误: ${err.message}\n\n${COLAB_HELP}`);
+    process.exitCode = 2;
+  } else if (err instanceof SubmitUsageError) {
+    process.stderr.write(`错误: ${err.message}\n\n${SUBMIT_HELP}`);
     process.exitCode = 2;
   } else if (err instanceof UsageError) {
     process.stderr.write(`错误: ${err.message}\n\n${HELP}`);

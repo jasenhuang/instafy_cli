@@ -3,7 +3,7 @@
   "kind": "image",
   "description": "同步自 zimage/zimage_turbo_t2i.json",
   "source": "zimage/zimage_turbo_t2i.json",
-  "syncedAt": "2026-12-25T11:37:23.592Z",
+  "syncedAt": "2026-12-29T03:38:16.999Z",
   "bindings": {
     "output": [
       "95",

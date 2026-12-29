@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "id": "director-singularity-01",
+  "workflow": "minimax_h3_director/minimax_h3_singularity.json",
+  "prompt": "Replace the person in <Video 1> with the subject from <Picture 1>. Keep motion, pose, and camera framing from <Video 1>. Clean natural daylight.",
+  "references": {
+    "images": [
+      "inputs/reference.png"
+    ],
+    "videos": [
+      "inputs/source.mp4"
+    ]
+  },
+  "params": {
+    "width": 640,
+    "height": 1152,
+    "steps": 6,
+    "cfg": 1,
+    "fps": 24,
+    "seed": 42
+  }
+}
