@@ -23,12 +23,15 @@ export function cwdScriptsDir(): string {
   return path.resolve("scripts");
 }
 
-/** 优先读取当前目录 ./scripts（存在时），否则回退到内置 scripts/。 */
+/** 优先读取当前目录 ./scripts（存在且包含至少一个带 SPEC 的工作流脚本时），否则回退到内置 scripts/。 */
 export function resolveScriptsDir(override?: string): string {
   if (override) return path.resolve(override);
   const local = cwdScriptsDir();
   if (fs.existsSync(local) && fs.statSync(local).isDirectory()) {
-    return local;
+    const localCatalog = loadScriptCatalog(local);
+    if (Object.keys(localCatalog.workflows).length > 0) {
+      return local;
+    }
   }
   return DEFAULT_SCRIPTS_DIR;
 }
@@ -187,6 +190,8 @@ export function loadScriptCatalog(scriptsDir = DEFAULT_SCRIPTS_DIR): ScriptCatal
         }
       } else if (entry.name.endsWith(".py") && !entry.name.startsWith("_")) {
         const full = path.join(dir, entry.name);
+        const text = fs.readFileSync(full, "utf8");
+        if (!/^SPEC\s*=\s*json\.loads\(/m.test(text)) continue;
         const rel = path.relative(scriptsDir, full).split(path.sep).join("/");
         const { name, spec } = parseWorkflowScript(full, rel);
         if (name in workflows) {

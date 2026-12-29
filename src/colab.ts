@@ -152,6 +152,7 @@ function runtimeFiles(colabDir: string, scriptsDir: string): Array<{ local: stri
         if (entry.name !== "__pycache__" && !entry.name.startsWith(".")) visitScripts(path.join(dir, entry.name));
       } else if (entry.name.endsWith(".py") && !entry.name.startsWith("_")) {
         const full = path.join(dir, entry.name);
+        if (!/^SPEC\s*=\s*json\.loads\(/m.test(fs.readFileSync(full, "utf8"))) continue;
         const rel = path.relative(scriptsDir, full).split(path.sep).join("/");
         files.push({ local: full, remote: path.posix.join(SCRIPTS_DIR_NAME, rel) });
       }
