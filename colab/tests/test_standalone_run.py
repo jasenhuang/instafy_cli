@@ -252,6 +252,69 @@ class StandaloneRunnerTests(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn('Checksum mismatch', proc.stderr)
 
+    def test_on_demand_plugin_loading_and_batch_loader_cache(self):
+        import importlib.util
+        import types
+
+        run_spec = importlib.util.spec_from_file_location('run_opt_mod', PKG_ROOT / 'templates' / 'run.py')
+        run_mod = importlib.util.module_from_spec(run_spec)
+        run_spec.loader.exec_module(run_mod)
+
+        # 1. On-demand plugin loading loads only declared plugins and never calls full init_extra_nodes
+        custom_dir = self.base / 'fake_comfy' / 'custom_nodes' / 'ComfyUI-GGUF'
+        custom_dir.mkdir(parents=True)
+        (self.base / 'fake_comfy' / 'custom_nodes' / 'UnrelatedHeavyPlugin').mkdir(parents=True)
+
+        events = []
+        fake_nodes = types.SimpleNamespace(NODE_CLASS_MAPPINGS={})
+
+        async def fake_builtin():
+            events.append('builtin')
+
+        async def fake_load_one(path_str):
+            events.append(f'plugin:{Path(path_str).name}')
+            class FakeGGUF:
+                FUNCTION = 'load'
+                def load(self, unet_name):
+                    events.append(f'gguf_load:{unet_name}')
+                    return (f'model:{unet_name}',)
+            fake_nodes.NODE_CLASS_MAPPINGS['UnetLoaderGGUF'] = FakeGGUF
+
+        async def fake_full(**kwargs):
+            events.append('FULL_SCAN')
+
+        fake_nodes.init_builtin_extra_nodes = fake_builtin
+        fake_nodes.load_custom_node = fake_load_one
+        fake_nodes.init_extra_nodes = fake_full
+
+        ctx = run_mod.ScriptContext(
+            self.base / 'fake_comfy',
+            self.base / 'out1',
+            'p1',
+            'qwen/t2i.json',
+            {'id': 't1'},
+            plugins=['ComfyUI-GGUF'],
+            cache_loaders=True,
+        )
+        ctx._nodes = fake_nodes
+
+        m1 = ctx.call_node('UnetLoaderGGUF', unet_name='qwen.gguf')
+        self.assertEqual(m1, ('model:qwen.gguf',))
+        self.assertNotIn('FULL_SCAN', events)
+        self.assertEqual(events, ['builtin', 'plugin:ComfyUI-GGUF', 'gguf_load:qwen.gguf'])
+
+        # 2. Same-workflow task in batch reuses cached loader without re-reading disk
+        ctx.configure_task(self.base / 'out2', 'p2', 'qwen/t2i.json', {'id': 't2'}, plugins=['ComfyUI-GGUF'])
+        m2 = ctx.call_node('UnetLoaderGGUF', unet_name='qwen.gguf')
+        self.assertEqual(m2, ('model:qwen.gguf',))
+        self.assertEqual(events.count('gguf_load:qwen.gguf'), 1)
+
+        # 3. Switching workflow invalidates loader cache
+        ctx.configure_task(self.base / 'out3', 'p3', 'flux/t2i.json', {'id': 't3'}, plugins=['ComfyUI-GGUF'])
+        m3 = ctx.call_node('UnetLoaderGGUF', unet_name='qwen.gguf')
+        self.assertEqual(m3, ('model:qwen.gguf',))
+        self.assertEqual(events.count('gguf_load:qwen.gguf'), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -34,13 +34,16 @@ def resolve_inside(base, name):
 class ScriptContext:
     """Helpers exposed to workflow scripts running inside the pinned ComfyUI checkout."""
 
-    def __init__(self, root, runtime_dir, output_dir, prefix, workflow, task):
+    def __init__(self, root, runtime_dir, output_dir, prefix, workflow, task, plugins=None):
         self.root = Path(root).resolve()
         self.runtime_dir = Path(runtime_dir).resolve()
         self.output_dir = Path(output_dir).resolve()
         self.prefix = prefix
         self.workflow = workflow
         self.task = task
+        self._declared_plugins = list(plugins or [])
+        self._loaded_plugins = set()
+        self._builtin_extras_loaded = False
         self._nodes = None
         self._extra_initialized = False
         self._current_node_id = None
@@ -174,6 +177,47 @@ class ScriptContext:
             return asyncio.run(value)
         return value
 
+    def _load_builtin_extras(self):
+        if self._builtin_extras_loaded:
+            return
+        self._builtin_extras_loaded = True
+        init_apis = getattr(self._nodes, 'init_public_apis', None)
+        if callable(init_apis):
+            try:
+                self._run_maybe_async(init_apis())
+            except Exception:
+                pass
+        init_builtin = getattr(self._nodes, 'init_builtin_extra_nodes', None)
+        if callable(init_builtin):
+            self._run_maybe_async(init_builtin())
+
+    def _resolve_custom_node_dir(self, plugin_name):
+        custom_root = self.root / 'custom_nodes'
+        if not custom_root.is_dir():
+            return None
+        direct = custom_root / plugin_name
+        if direct.exists():
+            return direct
+        target_lower = plugin_name.lower()
+        for entry in custom_root.iterdir():
+            if entry.name.lower() == target_lower:
+                return entry
+        return None
+
+    def _load_declared_plugins(self):
+        load_one = getattr(self._nodes, 'load_custom_node', None)
+        if not callable(load_one) or not self._declared_plugins:
+            return
+        for plugin in self._declared_plugins:
+            key = plugin.lower()
+            if key in self._loaded_plugins:
+                continue
+            plugin_dir = self._resolve_custom_node_dir(plugin)
+            if plugin_dir is None:
+                continue
+            self._loaded_plugins.add(key)
+            self._run_maybe_async(load_one(str(plugin_dir)))
+
     def _init_extra_nodes(self):
         if self._extra_initialized:
             return
@@ -187,6 +231,26 @@ class ScriptContext:
                 return
             except TypeError:
                 continue
+
+    def _ensure_node(self, class_type):
+        mapping = self._node_mapping()
+        if class_type in mapping:
+            return mapping[class_type]
+        if not self._builtin_extras_loaded and callable(getattr(self._nodes, 'init_builtin_extra_nodes', None)):
+            self._load_builtin_extras()
+            mapping = self._nodes.NODE_CLASS_MAPPINGS
+            if class_type in mapping:
+                return mapping[class_type]
+        if self._declared_plugins and callable(getattr(self._nodes, 'load_custom_node', None)):
+            self._load_declared_plugins()
+            mapping = self._nodes.NODE_CLASS_MAPPINGS
+            if class_type in mapping:
+                return mapping[class_type]
+        self._init_extra_nodes()
+        mapping = self._nodes.NODE_CLASS_MAPPINGS
+        if class_type not in mapping:
+            raise KeyError(f'ComfyUI node is not registered: {class_type}')
+        return mapping[class_type]
 
     def _prepare_list_inputs(self, cls, inputs):
         if not getattr(cls, 'INPUT_IS_LIST', False):
@@ -254,13 +318,7 @@ class ScriptContext:
         return self._normalize_node_outputs(cls, result)
 
     def call_node(self, class_type, **inputs):
-        mapping = self._node_mapping()
-        if class_type not in mapping:
-            self._init_extra_nodes()
-            mapping = self._nodes.NODE_CLASS_MAPPINGS
-        if class_type not in mapping:
-            raise KeyError(f'ComfyUI node is not registered: {class_type}')
-        cls = mapping[class_type]
+        cls = self._ensure_node(class_type)
         if hasattr(cls, 'PREPARE_CLASS_CLONE') and hasattr(cls, 'INPUT_TYPES'):
             return self._call_v3_node(cls, inputs)
         node = cls()
@@ -466,7 +524,11 @@ def main():
 
     output_dir = Path(args.output_dir).resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
-    ctx = ScriptContext(args.root, args.runtime_dir, output_dir, args.prefix, args.workflow, task)
+    plugins = []
+    spec = getattr(module, 'SPEC', None)
+    if isinstance(spec, dict) and isinstance(spec.get('plugins'), list):
+        plugins = [str(p) for p in spec['plugins'] if isinstance(p, str)]
+    ctx = ScriptContext(args.root, args.runtime_dir, output_dir, args.prefix, args.workflow, task, plugins=plugins)
     try:
         import torch
         grad_ctx = torch.inference_mode()

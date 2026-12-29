@@ -161,6 +161,126 @@ export function submitViaSsh(
     ...inspectZipForSsh(pkg),
   }));
 
+  const pyExpr = opts.python
+    ? `PY=${shellQuote(opts.python)}`
+    : `if [ -x ${shellQuote(`${comfyRoot}/.venv/bin/python`)} ]; then PY=${shellQuote(`${comfyRoot}/.venv/bin/python`)}; else PY=python3; fi`;
+
+  if (inspected.length > 1) {
+    const runTag = crypto.randomBytes(4).toString("hex");
+    const batchDir = `${remoteBase}/batch-${runTag}`;
+    const slots = inspected.map((item, idx) => {
+      const slotDir = `${batchDir}/t${String(idx + 1).padStart(2, "0")}`;
+      return {
+        ...item,
+        slotDir,
+        remoteZip: `${slotDir}/task.zip`,
+        remoteOut: `${slotDir}/outputs`,
+      };
+    });
+
+    if (opts.dryRun) {
+      for (const slot of slots) {
+        log(`[dry-run] SSH ${host} (同进程批跑): ${path.basename(slot.pkg)} (${slot.workflow}) -> ${slot.slotDir}`);
+      }
+      return slots.map((slot) => ({
+        package: slot.pkg,
+        taskId: slot.taskId,
+        workflow: slot.workflow,
+        host,
+        remoteWorkDir: slot.slotDir,
+        files: [],
+        dryRun: true,
+      }));
+    }
+
+    log(`准备远端批处理目录 ${host}:${batchDir}（共 ${slots.length} 个任务，同进程顺序执行）...`);
+    const mkdirCmd = `mkdir -p ${slots.map((s) => shellQuote(s.slotDir)).join(" ")}`;
+    const mk = exec("ssh", [host, mkdirCmd]);
+    if (mk.status !== 0) {
+      throw new Error(`在 ${host} 创建批处理目录失败（退出码 ${mk.status}）`);
+    }
+
+    let primaryError: unknown = null;
+    try {
+      for (const slot of slots) {
+        log(`上传 ${path.basename(slot.pkg)} -> ${host}:${slot.remoteZip} ...`);
+        const up = exec("scp", [slot.pkg, `${host}:${slot.remoteZip}`]);
+        if (up.status !== 0) {
+          throw new Error(`上传 ${path.basename(slot.pkg)} 到 ${host} 失败（退出码 ${up.status}）`);
+        }
+      }
+
+      const runArgs = [
+        shellQuote(`${slots[0].slotDir}/run.py`),
+        "--comfy-root",
+        shellQuote(comfyRoot),
+      ];
+      if (freeUrl) {
+        runArgs.push("--free-url", shellQuote(freeUrl));
+      }
+      if (opts.skipModelCheck) {
+        runArgs.push("--skip-model-check");
+      }
+      runArgs.push("--batch", ...slots.map((s) => shellQuote(s.slotDir)));
+
+      const remoteCmd = [
+        "set -e",
+        ...slots.map((s) => `unzip -oq ${shellQuote(s.remoteZip)} -d ${shellQuote(s.slotDir)}`),
+        pyExpr,
+        `"$PY" ${runArgs.join(" ")}`,
+      ].join(" && ");
+
+      log(`在 ${host} 单进程批跑 ${slots.length} 个任务 ...`);
+      const run = exec("ssh", [host, remoteCmd], { captureStdout: true });
+      if (run.status !== 0) {
+        throw new Error(`远端批处理执行失败（退出码 ${run.status}）`);
+      }
+
+      const allRemoteFiles = run.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+
+      fs.mkdirSync(outDir, { recursive: true });
+      const batchResults: SshSubmitTaskResult[] = [];
+      for (const slot of slots) {
+        const remoteFiles = allRemoteFiles.filter((line) => line.startsWith(slot.remoteOut + "/"));
+        if (remoteFiles.length === 0) {
+          throw new Error(`远端任务 ${slot.taskId} 未返回有效输出文件路径`);
+        }
+        const downloaded: string[] = [];
+        for (const remoteFile of remoteFiles) {
+          const localTarget = uniqueLocalPath(outDir, path.posix.basename(remoteFile));
+          log(`下载 ${path.posix.basename(remoteFile)} -> ${localTarget}`);
+          const dl = exec("scp", [`${host}:${remoteFile}`, localTarget]);
+          if (dl.status !== 0) {
+            throw new Error(`下载远端输出失败: ${remoteFile}（退出码 ${dl.status}）`);
+          }
+          downloaded.push(localTarget);
+        }
+        batchResults.push({
+          package: slot.pkg,
+          taskId: slot.taskId,
+          workflow: slot.workflow,
+          host,
+          remoteWorkDir: slot.slotDir,
+          files: downloaded,
+        });
+      }
+      return batchResults;
+    } catch (err) {
+      primaryError = err;
+      throw err;
+    } finally {
+      if (!opts.keepRemote) {
+        const rm = exec("ssh", [host, `rm -rf ${shellQuote(batchDir)}`]);
+        if (rm.status !== 0 && primaryError === null) {
+          log(`警告：清理远端目录 ${host}:${batchDir} 失败（退出码 ${rm.status}）`);
+        }
+      }
+    }
+  }
+
   const results: SshSubmitTaskResult[] = [];
   for (const item of inspected) {
     const runTag = crypto.randomBytes(4).toString("hex");
@@ -168,9 +288,6 @@ export function submitViaSsh(
     const remoteZip = `${workDir}/task.zip`;
     const remoteOut = `${workDir}/outputs`;
 
-    const pyExpr = opts.python
-      ? `PY=${shellQuote(opts.python)}`
-      : `if [ -x ${shellQuote(`${comfyRoot}/.venv/bin/python`)} ]; then PY=${shellQuote(`${comfyRoot}/.venv/bin/python`)}; else PY=python3; fi`;
     const runArgs = [
       shellQuote(`${workDir}/run.py`),
       "--comfy-root",

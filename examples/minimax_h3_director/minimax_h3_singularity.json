@@ -2,7 +2,7 @@
   "schema_version": 1,
   "id": "director-singularity-01",
   "workflow": "minimax_h3_director/minimax_h3_singularity.json",
-  "prompt": "Replace the person in <Video 1> with the subject from <Picture 1>. Keep motion, pose, and camera framing from <Video 1>. Clean natural daylight.",
+  "prompt": "Replace the person in <Video 1> with the subject from <Picture 1> (face, hair, jewelry, full-body proportions and outfit,no underwear). Keep motion, pose, and camera framing from <Video 1>. Clean daylight beach background, neutral cool white balance, accurate natural color, fair natural skin tone, crisp facial details. No yellow tint, no green cast, no oversaturation, no text or logos.",
   "references": {
     "images": [
       "inputs/reference.png"

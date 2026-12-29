@@ -97,37 +97,54 @@ def free_comfy_server(url: str) -> None:
         print(f'Warning: failed to contact {endpoint} ({exc}); continuing anyway', file=sys.stderr, flush=True)
 
 
+_CACHEABLE_LOADERS = frozenset({
+    'CLIPLoader',
+    'DualCLIPLoader',
+    'CLIPLoaderGGUF',
+    'DualCLIPLoaderGGUF',
+    'UNETLoader',
+    'UnetLoaderGGUF',
+    'UnetLoaderGGUFAdvanced',
+    'CheckpointLoaderSimple',
+    'VAELoader',
+    'FrameInterpolationModelLoader',
+    'LatentUpscaleModelLoader',
+})
+
+
 class ScriptContext:
     """In-process ComfyUI execution context matching colab/runtime/workflow_runner.py."""
 
-    def __init__(self, root: Path, output_dir: Path, prefix: str, workflow: str, task: dict):
+    def __init__(
+        self,
+        root: Path,
+        output_dir: Path,
+        prefix: str,
+        workflow: str,
+        task: dict,
+        plugins: list[str] | None = None,
+        cache_loaders: bool = False,
+    ):
         self.root = root.resolve()
         self.output_dir = output_dir.resolve()
         self.prefix = prefix
         self.workflow = workflow
         self.task = task
+        self._declared_plugins: list[str] = list(plugins or [])
+        self._loaded_plugins: set[str] = set()
+        self._builtin_extras_loaded = False
         self._nodes = None
         self._extra_initialized = False
         self._current_node_id = None
+        self._cache_loaders = bool(cache_loaders)
+        self._loader_cache: dict = {}
 
-    def prepare_comfy(self):
-        if self._nodes is not None:
-            return self
-        if str(self.root) not in sys.path:
-            sys.path.insert(0, str(self.root))
-        os.chdir(self.root)
-        old_argv = sys.argv
-        sys.argv = [str(self.root / 'main.py')]
+    def _apply_output_dir(self):
+        self.output_dir.mkdir(parents=True, exist_ok=True)
         try:
             import folder_paths
-            import comfy.model_management  # noqa: F401
-            import nodes
-        finally:
-            sys.argv = old_argv
-        self._nodes = nodes
-        try:
             folder_paths.output_directory = str(self.output_dir)
-            folder_paths.get_output_directory = lambda: str(self.output_dir)
+            folder_paths.get_output_directory = lambda _d=str(self.output_dir): _d
         except Exception:
             pass
         try:
@@ -136,6 +153,43 @@ class ScriptContext:
                 comfy.cli_args.args.output_directory = str(self.output_dir)
         except Exception:
             pass
+
+    def configure_task(
+        self,
+        output_dir: Path,
+        prefix: str,
+        workflow: str,
+        task: dict,
+        plugins: list[str] | None = None,
+    ):
+        if workflow != self.workflow and self._loader_cache:
+            self._loader_cache.clear()
+            self.clear_vram()
+        self.output_dir = output_dir.resolve()
+        self.prefix = prefix
+        self.workflow = workflow
+        self.task = task
+        self._declared_plugins = list(plugins or [])
+        self._current_node_id = None
+        self._apply_output_dir()
+
+    def prepare_comfy(self):
+        if self._nodes is not None:
+            self._apply_output_dir()
+            return self
+        if str(self.root) not in sys.path:
+            sys.path.insert(0, str(self.root))
+        os.chdir(self.root)
+        old_argv = sys.argv
+        sys.argv = [str(self.root / 'main.py')]
+        try:
+            import folder_paths  # noqa: F401
+            import comfy.model_management  # noqa: F401
+            import nodes
+        finally:
+            sys.argv = old_argv
+        self._nodes = nodes
+        self._apply_output_dir()
         try:
             from server import PromptServer
             if getattr(PromptServer, 'instance', None) is None:
@@ -238,6 +292,47 @@ class ScriptContext:
             return asyncio.run(value)
         return value
 
+    def _load_builtin_extras(self):
+        if self._builtin_extras_loaded:
+            return
+        self._builtin_extras_loaded = True
+        init_apis = getattr(self._nodes, 'init_public_apis', None)
+        if callable(init_apis):
+            try:
+                self._run_maybe_async(init_apis())
+            except Exception:
+                pass
+        init_builtin = getattr(self._nodes, 'init_builtin_extra_nodes', None)
+        if callable(init_builtin):
+            self._run_maybe_async(init_builtin())
+
+    def _resolve_custom_node_dir(self, plugin_name: str) -> Path | None:
+        custom_root = self.root / 'custom_nodes'
+        if not custom_root.is_dir():
+            return None
+        direct = custom_root / plugin_name
+        if direct.exists():
+            return direct
+        target_lower = plugin_name.lower()
+        for entry in custom_root.iterdir():
+            if entry.name.lower() == target_lower:
+                return entry
+        return None
+
+    def _load_declared_plugins(self):
+        load_one = getattr(self._nodes, 'load_custom_node', None)
+        if not callable(load_one) or not self._declared_plugins:
+            return
+        for plugin in self._declared_plugins:
+            key = plugin.lower()
+            if key in self._loaded_plugins:
+                continue
+            plugin_dir = self._resolve_custom_node_dir(plugin)
+            if plugin_dir is None:
+                continue
+            self._loaded_plugins.add(key)
+            self._run_maybe_async(load_one(str(plugin_dir)))
+
     def _init_extra_nodes(self):
         if self._extra_initialized:
             return
@@ -251,6 +346,26 @@ class ScriptContext:
                 return
             except TypeError:
                 continue
+
+    def _ensure_node(self, class_type: str):
+        mapping = self._node_mapping()
+        if class_type in mapping:
+            return mapping[class_type]
+        if not self._builtin_extras_loaded and callable(getattr(self._nodes, 'init_builtin_extra_nodes', None)):
+            self._load_builtin_extras()
+            mapping = self._nodes.NODE_CLASS_MAPPINGS
+            if class_type in mapping:
+                return mapping[class_type]
+        if self._declared_plugins and callable(getattr(self._nodes, 'load_custom_node', None)):
+            self._load_declared_plugins()
+            mapping = self._nodes.NODE_CLASS_MAPPINGS
+            if class_type in mapping:
+                return mapping[class_type]
+        self._init_extra_nodes()
+        mapping = self._nodes.NODE_CLASS_MAPPINGS
+        if class_type not in mapping:
+            raise KeyError(f'ComfyUI node is not registered: {class_type}')
+        return mapping[class_type]
 
     def _prepare_list_inputs(self, cls, inputs):
         if not getattr(cls, 'INPUT_IS_LIST', False):
@@ -317,16 +432,26 @@ class ScriptContext:
         result = self._run_maybe_async(function(**nested))
         return self._normalize_node_outputs(cls, result)
 
+    def _loader_cache_key(self, class_type: str, inputs: dict):
+        if not self._cache_loaders or class_type not in _CACHEABLE_LOADERS:
+            return None
+        items = []
+        for k, v in sorted(inputs.items()):
+            if not isinstance(v, (str, int, float, bool, type(None))):
+                return None
+            items.append((k, v))
+        return (class_type, tuple(items))
+
     def call_node(self, class_type, **inputs):
-        mapping = self._node_mapping()
-        if class_type not in mapping:
-            self._init_extra_nodes()
-            mapping = self._nodes.NODE_CLASS_MAPPINGS
-        if class_type not in mapping:
-            raise KeyError(f'ComfyUI node is not registered: {class_type}')
-        cls = mapping[class_type]
+        cache_key = self._loader_cache_key(class_type, inputs)
+        if cache_key is not None and cache_key in self._loader_cache:
+            return self._loader_cache[cache_key]
+        cls = self._ensure_node(class_type)
         if hasattr(cls, 'PREPARE_CLASS_CLONE') and hasattr(cls, 'INPUT_TYPES'):
-            return self._call_v3_node(cls, inputs)
+            out = self._call_v3_node(cls, inputs)
+            if cache_key is not None:
+                self._loader_cache[cache_key] = out
+            return out
         node = cls()
         function = getattr(node, cls.FUNCTION)
         try:
@@ -347,7 +472,10 @@ class ScriptContext:
                 inputs = {**hidden, **inputs}
         inputs = self._prepare_list_inputs(cls, inputs)
         result = self._run_maybe_async(function(**inputs))
-        return self._normalize_node_outputs(cls, result)
+        out = self._normalize_node_outputs(cls, result)
+        if cache_key is not None:
+            self._loader_cache[cache_key] = out
+        return out
 
     def soft_empty_cache(self):
         try:
@@ -485,6 +613,52 @@ def normalize_outputs(value, output_dir: Path) -> list[Path]:
     return result
 
 
+def _load_package_spec(package_dir: Path, skip_verify: bool):
+    task_path = package_dir / 'task.json'
+    sources_path = package_dir / 'sources.json'
+    workflow_path = package_dir / 'workflow.py'
+    if not task_path.is_file():
+        raise RuntimeError(f'Missing task.json in {package_dir}')
+    task = json.loads(task_path.read_text(encoding='utf-8'))
+    if task.get('execution') != 'script':
+        raise RuntimeError(f'run.py requires a script task package (execution="script"): {package_dir}')
+    sources = json.loads(sources_path.read_text(encoding='utf-8')) if sources_path.is_file() else {}
+    if not skip_verify:
+        verify_manifest(package_dir, task)
+    module = load_workflow_module(workflow_path)
+    plugins: list[str] = []
+    spec = getattr(module, 'SPEC', None)
+    if isinstance(spec, dict) and isinstance(spec.get('plugins'), list):
+        plugins.extend(str(p) for p in spec['plugins'] if isinstance(p, str))
+    for p in (sources.get('plugins') or {}).keys():
+        if p not in plugins:
+            plugins.append(str(p))
+    return task, sources, module, plugins
+
+
+def _prepare_task_inputs(package_dir: Path, task: dict):
+    refs = {}
+    for kind in ('images', 'videos', 'audios'):
+        raw_list = task.get('references', {}).get(kind)
+        if raw_list is not None:
+            refs[kind] = [str(resolve_inside(package_dir, name)) for name in raw_list]
+        elif kind in ('images', 'videos'):
+            refs[kind] = []
+    params = dict(task.get('params', {}))
+    params['prompt'] = task['prompt']
+    params['negative_prompt'] = task.get('negative_prompt', '')
+    return params, refs
+
+
+def _inference_context():
+    try:
+        import torch
+        return torch.inference_mode()
+    except Exception:
+        import contextlib
+        return contextlib.nullcontext()
+
+
 def main() -> int:
     package_dir = Path(__file__).resolve().parent
     parser = argparse.ArgumentParser(description='Run an unpacked Instafy script task package against a local ComfyUI checkout.')
@@ -494,8 +668,8 @@ def main() -> int:
         default=Path(os.environ.get('INSTAFY_COMFY_ROOT', '/root/ComfyUI')),
         help='Path to the ComfyUI checkout (default: $INSTAFY_COMFY_ROOT or /root/ComfyUI)',
     )
-    parser.add_argument('--out', '-o', type=Path, default=package_dir / 'outputs', help='Output directory')
-    parser.add_argument('--prefix', default=None, help='Output filename prefix')
+    parser.add_argument('--out', '-o', type=Path, default=package_dir / 'outputs', help='Output directory (single-task mode)')
+    parser.add_argument('--prefix', default=None, help='Output filename prefix (single-task mode)')
     parser.add_argument(
         '--free-url',
         default=None,
@@ -503,29 +677,87 @@ def main() -> int:
     )
     parser.add_argument('--skip-model-check', action='store_true', help='Skip preflight check of sources.json models')
     parser.add_argument('--skip-verify', action='store_true', help='Skip manifest SHA-256 verification')
+    parser.add_argument(
+        '--batch',
+        nargs='+',
+        type=Path,
+        default=None,
+        help='Run multiple unpacked task package directories sequentially inside one Python process',
+    )
+    parser.add_argument(
+        '--batch-result',
+        type=Path,
+        default=None,
+        help='Write structured JSON summary for --batch mode to this path',
+    )
     args = parser.parse_args()
-
-    task_path = package_dir / 'task.json'
-    sources_path = package_dir / 'sources.json'
-    workflow_path = package_dir / 'workflow.py'
-    if not task_path.is_file():
-        raise RuntimeError(f'Missing task.json in {package_dir}')
-    task = json.loads(task_path.read_text(encoding='utf-8'))
-    if task.get('execution') != 'script':
-        raise RuntimeError('run.py requires a script task package (execution="script")')
-    sources = json.loads(sources_path.read_text(encoding='utf-8')) if sources_path.is_file() else {}
-
-    if not args.skip_verify:
-        verify_manifest(package_dir, task)
-        print('Manifest SHA-256 verification passed.', file=sys.stderr, flush=True)
 
     comfy_root = args.comfy_root.expanduser().resolve()
     if not comfy_root.is_dir():
         raise RuntimeError(f'ComfyUI directory not found: {comfy_root} (use --comfy-root to specify)')
 
+    if args.batch:
+        pkg_dirs = [p.expanduser().resolve() for p in args.batch]
+        loaded = []
+        for pdir in pkg_dirs:
+            task, sources, module, plugins = _load_package_spec(pdir, args.skip_verify)
+            if not args.skip_model_check:
+                check_models(comfy_root, sources)
+            loaded.append((pdir, task, module, plugins))
+        if not args.skip_verify:
+            print(f'Manifest SHA-256 verification passed ({len(loaded)} task(s)).', file=sys.stderr, flush=True)
+        if args.free_url:
+            free_comfy_server(args.free_url)
+
+        batch_results = []
+        ctx: ScriptContext | None = None
+        for index, (pdir, task, module, plugins) in enumerate(loaded, 1):
+            output_dir = (pdir / 'outputs').resolve()
+            output_dir.mkdir(parents=True, exist_ok=True)
+            task_id = str(task.get('id', f'task-{index}'))
+            prefix = f'{task_id}_{uuid.uuid4().hex[:8]}'
+            workflow_name = str(task.get('workflow', ''))
+            params, refs = _prepare_task_inputs(pdir, task)
+            if ctx is None:
+                ctx = ScriptContext(
+                    comfy_root, output_dir, prefix, workflow_name, task, plugins=plugins, cache_loaders=True
+                )
+            else:
+                ctx.configure_task(output_dir, prefix, workflow_name, task, plugins=plugins)
+            print(
+                f'[{index}/{len(loaded)}] Running {task_id} ({workflow_name}) against {comfy_root} ...',
+                file=sys.stderr,
+                flush=True,
+            )
+            try:
+                with _inference_context():
+                    result = module.run(ctx, params, refs)
+            except Exception:
+                import traceback
+                traceback.print_exc(file=sys.stderr)
+                raise
+            files = normalize_outputs(result, output_dir)
+            if not files:
+                raise RuntimeError(f'Workflow produced no output files for task {task_id}')
+            batch_results.append({
+                'dir': str(pdir),
+                'id': task_id,
+                'workflow': workflow_name,
+                'files': [str(path) for path in files],
+            })
+            for path in files:
+                print(path, flush=True)
+
+        if args.batch_result:
+            args.batch_result.parent.mkdir(parents=True, exist_ok=True)
+            args.batch_result.write_text(json.dumps({'tasks': batch_results}, ensure_ascii=False, indent=2), encoding='utf-8')
+        return 0
+
+    task, sources, module, plugins = _load_package_spec(package_dir, args.skip_verify)
+    if not args.skip_verify:
+        print('Manifest SHA-256 verification passed.', file=sys.stderr, flush=True)
     if not args.skip_model_check:
         check_models(comfy_root, sources)
-
     if args.free_url:
         free_comfy_server(args.free_url)
 
@@ -534,30 +766,12 @@ def main() -> int:
     run_id = uuid.uuid4().hex[:8]
     task_id = str(task.get('id', 'task'))
     prefix = args.prefix or f'{task_id}_{run_id}'
+    params, refs = _prepare_task_inputs(package_dir, task)
 
-    refs = {}
-    for kind in ('images', 'videos', 'audios'):
-        raw_list = task.get('references', {}).get(kind)
-        if raw_list is not None:
-            refs[kind] = [str(resolve_inside(package_dir, name)) for name in raw_list]
-        elif kind in ('images', 'videos'):
-            refs[kind] = []
-
-    params = dict(task.get('params', {}))
-    params['prompt'] = task['prompt']
-    params['negative_prompt'] = task.get('negative_prompt', '')
-
-    module = load_workflow_module(workflow_path)
-    ctx = ScriptContext(comfy_root, output_dir, prefix, str(task.get('workflow', '')), task)
+    ctx = ScriptContext(comfy_root, output_dir, prefix, str(task.get('workflow', '')), task, plugins=plugins)
     print(f'Running {task_id} ({task.get("workflow")}) against {comfy_root} ...', file=sys.stderr, flush=True)
     try:
-        import torch
-        grad_ctx = torch.inference_mode()
-    except Exception:
-        import contextlib
-        grad_ctx = contextlib.nullcontext()
-    try:
-        with grad_ctx:
+        with _inference_context():
             result = module.run(ctx, params, refs)
     except Exception:
         import traceback

@@ -107,6 +107,47 @@ describe("instafy submit (--colab and --ssh)", () => {
     assert.match(calls[4].args[1], /^rm -rf /);
   });
 
+  it("batches multiple ZIPs into one single SSH Python process via --batch", () => {
+    const calls: Array<{ cmd: string; args: string[] }> = [];
+    const outDir = path.join(tmp, "batch-out");
+    let slotDirs: string[] = [];
+
+    const exec: CommandRunner = (cmd, args) => {
+      calls.push({ cmd, args });
+      if (cmd === "ssh" && args[1].startsWith("mkdir -p ")) {
+        slotDirs = args[1]
+          .slice("mkdir -p ".length)
+          .split(" ")
+          .map((s) => s.replace(/^'|'$/g, ""));
+        return { status: 0, stdout: "" };
+      }
+      if (cmd === "ssh" && args[1].includes("--batch")) {
+        return {
+          status: 0,
+          stdout: `${slotDirs[0]}/outputs/first.png\n${slotDirs[1]}/outputs/second.png\n`,
+        };
+      }
+      if (cmd === "scp" && args[0].includes(":")) {
+        fs.writeFileSync(args[1], `img:${path.posix.basename(args[0])}`);
+        return { status: 0, stdout: "" };
+      }
+      return { status: 0, stdout: "" };
+    };
+
+    const results = submitViaSsh(
+      [zipPath, zipPath],
+      { host: "novel", comfyRoot: "/root/ComfyUI", outDir },
+      { exec, log: () => {} },
+    );
+
+    assert.equal(results.length, 2);
+    assert.equal(fs.readFileSync(results[0].files[0], "utf8"), "img:first.png");
+    assert.equal(fs.readFileSync(results[1].files[0], "utf8"), "img:second.png");
+    const sshRuns = calls.filter((c) => c.cmd === "ssh" && c.args[1].includes("run.py"));
+    assert.equal(sshRuns.length, 1, "multiple ZIPs must run in a single Python process");
+    assert.match(sshRuns[0].args[1], /--batch/);
+  });
+
   it("supports --dry-run in both --ssh and --colab modes without contacting remotes", async () => {
     let called = false;
     const exec: CommandRunner = () => {
