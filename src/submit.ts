@@ -23,7 +23,7 @@ export const SUBMIT_HELP = `instafy submit — 提交 instafy pack 任务包到 
   --ssh <host>                 上传 ZIP 到远程主机解压，运行 run.py 并收回结果
 
 通用选项:
-  -o, --out, --output <目录>   本地结果收回目录（--ssh 默认 ./outputs；--colab 默认 colab/outputs）
+  -o, --out, --output <目录>   本地结果收回目录（默认 ./outputs）
   --dry-run                    只做本地包校验并预览执行步骤，不连远端
   --json                       以 JSON 打印结果（--ssh 模式）
   -h, --help                   显示帮助
@@ -37,10 +37,10 @@ SSH 选项（仅 --ssh）:
   --keep-remote                执行完成后保留远端临时目录
   --skip-model-check           透传给 run.py，跳过模型存在性预检
 
-Colab 选项（仅 --colab）:
+Colab 选项（仅 --colab，直连 GPU 会话并从 sources.json 公网下载模型）:
   --gpu <T4|L4|G4|A100|H100>   GPU 型号（默认 T4）
   --high-mem                   申请高内存 GPU 运行时
-  --cpu-session <名称>         复用已有 CPU 会话（执行后不停止）
+  --mirror                     优先使用 hf-mirror 镜像下载 HuggingFace 模型
   --timeout <秒>               单任务超时秒数（默认 3600）
 
 示例:
@@ -437,10 +437,9 @@ export async function runSubmitCli(argv: string[], deps: SubmitDeps = {}): Promi
     } else if (token === "--high-mem") {
       colabOpts.highMem = true;
       colabOnlyUsed.push("--high-mem");
-    } else if (token === "--cpu-session") {
-      colabOpts.cpuSession = argv[++i];
-      if (!colabOpts.cpuSession) throw new SubmitUsageError("--cpu-session 缺少取值");
-      colabOnlyUsed.push("--cpu-session");
+    } else if (token === "--mirror") {
+      colabOpts.mirror = true;
+      colabOnlyUsed.push("--mirror");
     } else if (token === "--timeout") {
       const raw = argv[++i];
       const num = Number(raw);

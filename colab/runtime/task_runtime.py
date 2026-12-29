@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CPU task preflight/staging and sequential GPU script execution of frozen Colab task packages."""
+"""Direct GPU execution of frozen Colab script task packages with public model download (no Drive mount)."""
 import argparse
 import json
 import os
@@ -10,13 +10,8 @@ import sys
 import tempfile
 import time
 
-from colab_comfyui import confirm_gpu, digest, file_ok, git_install, install_deps, path_in
+from colab_comfyui import confirm_gpu, digest, download_model, file_ok, git_install, install_deps, path_in
 from task_package import identifier, json_bytes, load_package
-
-
-def require_drive():
-    if not Path('/content/drive').is_mount() or not Path('/content/drive/MyDrive').is_dir():
-        raise RuntimeError('Google Drive is not mounted; complete colab drivemount authorization first')
 
 
 def require_script_package(package):
@@ -47,7 +42,7 @@ def check_media(package, directory):
             image.load()
     for name in package['task']['references']['videos']:
         if not shutil.which('ffprobe'):
-            raise ValueError('CPU media preflight requires ffprobe')
+            raise ValueError('Media preflight requires ffprobe')
         result = subprocess.run(
             ['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_type',
              '-of', 'json', str(path_in(directory, name))],
@@ -55,50 +50,6 @@ def check_media(package, directory):
         )
         if not json.loads(result.stdout).get('streams'):
             raise ValueError(f'No video stream: {name}')
-
-
-def preflight(archives, cache, stage, report):
-    packages = [load_package(path) for path in archives]
-    for package in packages:
-        require_script_package(package)
-    ids = [p['task']['id'] for p in packages]
-    if len(ids) != len({task_id.casefold() for task_id in ids}):
-        raise ValueError('Duplicate task ids in batch')
-    _, models, _ = resources(packages)
-    with tempfile.TemporaryDirectory(prefix='aigc-preflight-') as temp:
-        for path, package in zip(archives, packages):
-            directory = Path(temp) / package['task']['id']
-            load_package(path, directory)
-            check_media(package, directory)
-    # Reject missing/incorrect-size files before spending time hashing any large model.
-    for name, spec in models.items():
-        path = path_in(cache, name)
-        if not path.is_file() or path.stat().st_size != spec['bytes']:
-            raise ValueError(f'Missing or invalid Drive model cache: {name}; run CPU model download first')
-    # Verify each shared model once, on CPU, before provisioning a GPU.
-    for name, spec in models.items():
-        if not file_ok(path_in(cache, name), spec):
-            raise ValueError(f'Missing or invalid Drive model cache: {name}; run CPU model download first')
-        print('CACHE_VERIFIED:', name, flush=True)
-    rows = []
-    for path, package in zip(archives, packages):
-        sha = digest(path)
-        destination = path_in(stage, package['task']['id'] + '/' + sha + '.zip')
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        if destination.exists():
-            if digest(destination) != sha:
-                raise ValueError('Existing staged task checksum mismatch')
-        else:
-            part = destination.with_suffix('.part')
-            shutil.copyfile(path, part)
-            if digest(part) != sha:
-                raise ValueError('Drive task copy checksum mismatch')
-            part.replace(destination)
-        rows.append({'id': package['task']['id'], 'workflow': package['task']['workflow'], 'path': str(destination), 'sha256': sha})
-    result = {'status': 'ready', 'packages': rows, 'cache': str(cache), 'models': models, 'updated_at': time.time()}
-    report.parent.mkdir(parents=True, exist_ok=True)
-    report.write_bytes(json_bytes(result))
-    return result
 
 
 def run_script_task(runtime_dir, root, package, directory, stage_dir, prefix, timeout, log_path):
@@ -160,48 +111,60 @@ def run_script_task(runtime_dir, root, package, directory, stage_dir, prefix, ti
     return {'files': files, 'result': details}
 
 
-def run_batch(staged, root, output, run_id, timeout=3600):
+def resolve_download_specs(models, sources_cfg):
+    cfg_models = (sources_cfg or {}).get('models') or {}
+    merged = {}
+    for name, spec in models.items():
+        entry = cfg_models.get(name)
+        if not entry or entry.get('bytes') != spec['bytes'] or entry.get('sha256') != spec['sha256']:
+            raise ValueError(f'sources.json entry missing or checksum mismatch for model: {name}')
+        if not entry.get('sources'):
+            raise ValueError(f'No public download URL in sources.json for model: {name}')
+        merged[name] = {**spec, 'sources': entry['sources']}
+    return merged
+
+
+def run_batch(archives, sources_path, root, output, run_id, timeout=3600, mirror=False):
     identifier(run_id)
-    stage = json.loads(staged.read_text())
-    if stage.get('status') != 'ready':
-        raise ValueError('CPU preflight has not succeeded')
-    archives = []
+    archives = [Path(p).resolve() for p in archives]
+    if not archives:
+        raise ValueError('Empty batch')
     packages = []
-    for row in stage['packages']:
-        path = Path(row['path'])
-        if digest(path) != row['sha256']:
-            raise ValueError('Staged task changed after CPU preflight')
+    archive_shas = []
+    for path in archives:
         pkg = load_package(path)
         require_script_package(pkg)
-        archives.append(path)
         packages.append(pkg)
-    if not packages:
-        raise ValueError('Empty batch')
+        archive_shas.append(digest(path))
     ids = [p['task']['id'] for p in packages]
     if len(ids) != len({task_id.casefold() for task_id in ids}):
         raise ValueError('Duplicate task ids')
+
     core, models, plugins = resources(packages)
-    # Only prepare dependencies actually used in this batch. No public model downloads.
+    sources_cfg = json.loads(Path(sources_path).read_text()) if sources_path else {}
+    download_specs = resolve_download_specs(models, sources_cfg)
+
+    with tempfile.TemporaryDirectory(prefix='aigc-media-check-') as check_tmp:
+        for path, package in zip(archives, packages):
+            directory = Path(check_tmp) / package['task']['id']
+            load_package(path, directory)
+            check_media(package, directory)
+
     confirm_gpu(root, models)
     git_install(root, core)
     for name, spec in plugins.items():
         git_install(path_in(root / 'custom_nodes', name), spec)
     install_deps(root, plugins)
-    for name, spec in models.items():
+
+    for name, spec in download_specs.items():
         destination = path_in(root / 'models', name)
         if destination.exists():
             if not file_ok(destination, spec):
                 raise ValueError(f'Invalid existing local model: {name}')
             continue
-        print('MODEL_COPY:', name, flush=True)
-        source = path_in(Path(stage['cache']), name)
-        destination.parent.mkdir(parents=True, exist_ok=True)
-        part = destination.with_name(destination.name + '.part')
-        shutil.copyfile(source, part)
-        if not file_ok(part, spec):
-            raise ValueError(f'Model copy checksum mismatch: {name}')
-        part.replace(destination)
-        print('MODEL_READY:', name, flush=True)
+        download_model(destination, spec, mirror=mirror)
+
+    output = Path(output).resolve()
     output.mkdir(parents=True, exist_ok=True)
     report = output / f'batch-{run_id}.json'
     result = {
@@ -220,7 +183,7 @@ def run_batch(staged, root, output, run_id, timeout=3600):
     with tempfile.TemporaryDirectory(prefix='aigc-run-') as temp:
         temp = Path(temp)
         try:
-            for staged_task, archive, package in zip(stage['packages'], archives, packages):
+            for archive, archive_sha, package in zip(archives, archive_shas, packages):
                 task = package['task']
                 task_id = task['id']
                 started = time.monotonic()
@@ -230,10 +193,10 @@ def run_batch(staged, root, output, run_id, timeout=3600):
                 target.mkdir(parents=True, exist_ok=False)
                 row = {
                     'id': task_id, 'workflow': task['workflow'], 'mode': 'script', 'task': task, 'files': [],
-                    'package': {'path': str(archive), 'sha256': staged_task['sha256']},
+                    'package': {'path': str(archive), 'sha256': archive_sha},
                 }
                 try:
-                    prefix = f'novel_colab/{task_id}/{run_id}/result'
+                    prefix = f'instafy_colab/{task_id}/{run_id}/result'
                     stage_dir = temp / (task_id + '-stage')
                     task_log = temp / (task_id + '.script.log')
                     script_logs.append(task_log)
@@ -272,35 +235,25 @@ def run_batch(staged, root, output, run_id, timeout=3600):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     commands = p.add_subparsers(dest='command', required=True)
-    check = commands.add_parser('preflight')
-    check.add_argument('archives', type=Path, nargs='+')
-    check.add_argument('--cache', type=Path, required=True)
-    check.add_argument('--stage', type=Path, required=True)
-    check.add_argument('--report', type=Path, required=True)
     run = commands.add_parser('run')
-    run.add_argument('--staged', type=Path, required=True)
+    run.add_argument('archives', type=Path, nargs='+')
+    run.add_argument('--sources', type=Path, required=True)
     run.add_argument('--root', type=Path, default=Path('/content/novel-comfyui'))
     run.add_argument('--output', type=Path, required=True)
     run.add_argument('--run-id', required=True)
     run.add_argument('--timeout', type=int, default=3600)
+    run.add_argument('--mirror', action='store_true')
     args = p.parse_args()
-    if args.command == 'preflight':
-        require_drive()
-        preflight(args.archives, args.cache, args.stage, args.report)
-    else:
-        try:
-            require_drive()
-            result = run_batch(args.staged, args.root, args.output, args.run_id, args.timeout)
-        except Exception as error:
-            if not Path('/content/drive').is_mount():
-                raise
-            identifier(args.run_id)
-            args.output.mkdir(parents=True, exist_ok=True)
-            failure = {'run_id': args.run_id, 'status': 'failed', 'tasks': [], 'error_type': type(error).__name__, 'error': str(error)}
-            (args.output / f'batch-{args.run_id}.json').write_bytes(json_bytes(failure))
-            raise
-        if result['skipped'] or any(row['status'] != 'success' for row in result['tasks']):
-            raise SystemExit(1)
+    try:
+        result = run_batch(args.archives, args.sources, args.root, args.output, args.run_id, args.timeout, mirror=args.mirror)
+    except Exception as error:
+        identifier(args.run_id)
+        args.output.mkdir(parents=True, exist_ok=True)
+        failure = {'run_id': args.run_id, 'status': 'failed', 'tasks': [], 'error_type': type(error).__name__, 'error': str(error)}
+        (args.output / f'batch-{args.run_id}.json').write_bytes(json_bytes(failure))
+        raise
+    if result['skipped'] or any(row['status'] != 'success' for row in result['tasks']):
+        raise SystemExit(1)
 
 
 if __name__ == '__main__':

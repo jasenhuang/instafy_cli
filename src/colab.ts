@@ -1,6 +1,6 @@
 /**
- * Colab script-mode execution via `colab` CLI (CPU preflight + GPU batch).
- * Shares the top-level `scripts/` workflow library and unified `instafy pack` ZIP format.
+ * Direct GPU Colab script-mode execution via `colab` CLI (no CPU session, no Google Drive).
+ * Downloads required models directly from public URLs in `colab/sources.json` into the GPU VM.
  */
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -12,13 +12,14 @@ import {
   DEFAULT_SCRIPTS_DIR,
   digestFile,
   loadScriptCatalog,
+  resolveScriptsDir,
   verifyLocal,
   type ScriptCatalog,
   type SourcesConfig,
 } from "./colab-package.js";
+import { resolveOutDir } from "./config.js";
 
 export { DEFAULT_COLAB_DIR, DEFAULT_SCRIPTS_DIR };
-export const DRIVE = "/content/drive/MyDrive/aigc";
 export const RUNTIME_FILES = ["colab_comfyui.py", "task_package.py", "task_runtime.py", "workflow_runner.py"] as const;
 export const SCRIPTS_DIR_NAME = "scripts";
 export const ALLOWED_GPUS = new Set(["T4", "L4", "G4", "A100", "H100"]);
@@ -34,10 +35,10 @@ export type ColabRunner = (args: string[], code?: string, check?: boolean) => Co
 export interface ExecuteOptions {
   gpu?: string;
   highMem?: boolean;
-  cpuSession?: string;
   output?: string;
   dryRun?: boolean;
   timeout?: number;
+  mirror?: boolean;
 }
 
 export interface ExecuteDeps {
@@ -112,18 +113,20 @@ export function buildRemoteWrapper(args: string[], runtimeDir = "/content", logF
     logLine +
     "log = None\n" +
     "if log_path:\n" +
-    '    if not Path("/content/drive").is_mount():\n' +
-    '        raise RuntimeError("Drive authorization did not complete")\n' +
     "    Path(log_path).parent.mkdir(parents=True, exist_ok=True)\n" +
     '    log = open(log_path, "w", buffering=1)\n' +
     `proc = subprocess.Popen([sys.executable, ${JSON.stringify(runtimeScript)}, *${JSON.stringify(args)}], ` +
     "stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)\n" +
-    "for line in proc.stdout:\n" +
-    "    if log: log.write(line)\n" +
-    '    print(line, end="", flush=True)\n' +
-    "result = proc.wait()\n" +
-    "if log: log.close()\n" +
-    'if result: raise RuntimeError(f"Task runtime exited with code {result}")\n'
+    "try:\n" +
+    "    for line in proc.stdout:\n" +
+    "        sys.stdout.write(line)\n" +
+    "        sys.stdout.flush()\n" +
+    "        if log:\n" +
+    "            log.write(line)\n" +
+    "finally:\n" +
+    "    if log:\n" +
+    "        log.close()\n" +
+    "raise SystemExit(proc.wait())\n"
   );
 }
 
@@ -133,19 +136,18 @@ function remote(
   args: string[],
   opts: { check?: boolean; logFile?: string; runtimeDir?: string } = {},
 ): ColabCommandResult {
-  const code = buildRemoteWrapper(args, opts.runtimeDir ?? "/content", opts.logFile);
-  return colab(["exec", "-s", session, "--timeout", "0"], code, opts.check ?? true);
+  const wrapper = buildRemoteWrapper(args, opts.runtimeDir ?? "/content", opts.logFile);
+  return colab(["exec", "-s", session], wrapper, opts.check ?? true);
 }
 
 function runtimeFiles(colabDir: string, scriptsDir: string): Array<{ local: string; remote: string }> {
-  const runtimeRoot = path.join(colabDir, "runtime");
   const files: Array<{ local: string; remote: string }> = RUNTIME_FILES.map((name) => ({
-    local: path.join(runtimeRoot, name),
+    local: path.join(colabDir, "runtime", name),
     remote: name,
   }));
   const visitScripts = (dir: string) => {
     if (!fs.existsSync(dir)) return;
-    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (entry.isDirectory()) {
         if (entry.name !== "__pycache__" && !entry.name.startsWith(".")) visitScripts(path.join(dir, entry.name));
       } else if (entry.name.endsWith(".py") && !entry.name.startsWith("_")) {
@@ -192,7 +194,7 @@ export function executePackages(
   deps: ExecuteDeps = {},
 ): BatchResult | undefined {
   const colabDir = deps.colabDir ?? DEFAULT_COLAB_DIR;
-  const scriptsDir = deps.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
+  const scriptsDir = resolveScriptsDir(deps.scriptsDir);
   const colab = deps.colab ?? defaultColabRunner;
   const [cfg, scripts] = deps.catalog ? deps.catalog() : loadColabCatalog(colabDir, scriptsDir);
   const gpu = opts.gpu ?? "T4";
@@ -209,9 +211,26 @@ export function executePackages(
   }
 
   const models = [...new Set(packages.flatMap((p) => Object.keys(p.sources.models)))].sort();
+  const batchDownloadSources: Record<string, { bytes: number; sha256: string; sources: unknown[] }> = {};
+  const missingPublicUrls: string[] = [];
+  for (const name of models) {
+    const entry = cfg.models[name];
+    const srcs = Array.isArray(entry?.sources) ? entry.sources : [];
+    if (!entry || !entry.sha256 || !(entry.bytes > 0) || srcs.length === 0) {
+      missingPublicUrls.push(name);
+    } else {
+      batchDownloadSources[name] = { bytes: entry.bytes, sha256: entry.sha256, sources: srcs };
+    }
+  }
+  if (missingPublicUrls.length > 0) {
+    throw new Error(
+      `Model(s) missing public download URL in colab/sources.json: ${missingPublicUrls.join(", ")}`,
+    );
+  }
+
   process.stdout.write(
     JSON.stringify(
-      { tasks: ids, gpu, models, phase: "local validation passed; Drive cache not checked yet" },
+      { tasks: ids, gpu, models, phase: "local validation passed; ready for direct GPU execution" },
       null,
       2,
     ) + "\n",
@@ -219,105 +238,85 @@ export function executePackages(
   if (opts.dryRun) return undefined;
 
   const runId = "run-" + crypto.randomBytes(6).toString("hex");
-  const cpu = opts.cpuSession ?? "task-cpu-" + crypto.randomBytes(4).toString("hex");
   const gpuSession = "task-gpu-" + crypto.randomBytes(4).toString("hex");
-  let ownCpu = !opts.cpuSession;
   let gpuAttempted = false;
-  let cpuTouched = false;
   const namespace = path.posix.join("/content", `${runId}-runtime`);
-  const outputDir = path.resolve(opts.output ?? path.join(colabDir, "outputs"));
+  const remoteOutputs = path.posix.join(namespace, "outputs");
+  const outputDir = resolveOutDir(opts.output);
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "aigc-task-client-"));
   let primaryError: unknown = null;
 
   try {
-    if (ownCpu) colab(["new", "-s", cpu]);
-    colab(["drivemount", "-s", cpu]);
+    const localSourcesFile = path.join(tempDir, "sources.json");
+    fs.writeFileSync(localSourcesFile, JSON.stringify({ schema_version: 1, models: batchDownloadSources }, null, 2));
+
+    gpuAttempted = true;
+    colab(["new", "-s", gpuSession, "--gpu", gpu, ...(opts.highMem ? ["--high-mem"] : [])]);
     colab(
-      ["exec", "-s", cpu],
-      `from pathlib import Path\nPath(${JSON.stringify(namespace)}).mkdir(exist_ok=False)\nPath(${JSON.stringify(namespace)}, ${JSON.stringify(SCRIPTS_DIR_NAME)}).mkdir(exist_ok=True)\n`,
+      ["exec", "-s", gpuSession],
+      `from pathlib import Path\nPath(${JSON.stringify(namespace)}).mkdir(parents=True, exist_ok=False)\nPath(${JSON.stringify(remoteOutputs)}).mkdir(exist_ok=True)\nPath(${JSON.stringify(namespace)}, ${JSON.stringify(SCRIPTS_DIR_NAME)}).mkdir(exist_ok=True)\n`,
     );
-    cpuTouched = true;
-    uploadRuntime(colab, colabDir, scriptsDir, cpu, namespace);
+    uploadRuntime(colab, colabDir, scriptsDir, gpuSession, namespace);
+
+    const remoteSources = path.posix.join(namespace, "sources.json");
+    colab(["upload", "-s", gpuSession, localSourcesFile, remoteSources]);
 
     const archives: string[] = [];
     for (let i = 0; i < resolvedPaths.length; i++) {
       const target = path.posix.join(namespace, `${ids[i]}.zip`);
-      colab(["upload", "-s", cpu, resolvedPaths[i], target]);
+      colab(["upload", "-s", gpuSession, resolvedPaths[i], target]);
       archives.push(target);
     }
 
-    const report = path.posix.join(namespace, `${runId}-staged.json`);
-    remote(
-      colab,
-      cpu,
-      ["preflight", ...archives, "--cache", `${DRIVE}/models`, "--stage", `${DRIVE}/tasks`, "--report", report],
-      { runtimeDir: namespace },
-    );
-
-    const staged = path.join(tempDir, "staged.json");
-    colab(["download", "-s", cpu, report, staged]);
-    if (JSON.parse(fs.readFileSync(staged, "utf8")).status !== "ready") {
-      throw new Error("CPU preflight failed");
-    }
-
-    if (ownCpu) {
-      colab(["stop", "-s", cpu]);
-      ownCpu = false;
-    } else {
-      colab(["exec", "-s", cpu], `import shutil\nshutil.rmtree(${JSON.stringify(namespace)})\n`);
-      cpuTouched = false;
-    }
-
-    // No GPU allocation occurs before all task assets and model caches pass CPU checks.
-    gpuAttempted = true;
-    colab(["new", "-s", gpuSession, "--gpu", gpu, ...(opts.highMem ? ["--high-mem"] : [])]);
-    colab(["drivemount", "-s", gpuSession]);
-    colab(
-      ["exec", "-s", gpuSession],
-      `from pathlib import Path\nPath(${JSON.stringify(namespace)}).mkdir(exist_ok=False)\nPath(${JSON.stringify(namespace)}, ${JSON.stringify(SCRIPTS_DIR_NAME)}).mkdir(exist_ok=True)\n`,
-    );
-    uploadRuntime(colab, colabDir, scriptsDir, gpuSession, namespace);
-
-    const remoteStaged = path.posix.join(namespace, `${runId}-staged.json`);
-    colab(["upload", "-s", gpuSession, staged, remoteStaged]);
-
-    const execution = remote(
-      colab,
-      gpuSession,
-      ["run", "--staged", remoteStaged, "--output", `${DRIVE}/outputs`, "--run-id", runId, "--timeout", String(timeout)],
-      { check: false, logFile: `${DRIVE}/outputs/batch-${runId}.execution.log`, runtimeDir: namespace },
-    );
+    const runArgs = [
+      "run",
+      ...archives,
+      "--sources",
+      remoteSources,
+      "--output",
+      remoteOutputs,
+      "--run-id",
+      runId,
+      "--timeout",
+      String(timeout),
+      ...(opts.mirror ? ["--mirror"] : []),
+    ];
+    const execution = remote(colab, gpuSession, runArgs, {
+      check: false,
+      logFile: path.posix.join(remoteOutputs, `batch-${runId}.execution.log`),
+      runtimeDir: namespace,
+    });
 
     fs.mkdirSync(outputDir, { recursive: true });
     const statusFile = path.join(outputDir, `batch-${runId}.json`);
-    colab(["download", "-s", gpuSession, `${DRIVE}/outputs/batch-${runId}.json`, statusFile]);
+    colab(["download", "-s", gpuSession, path.posix.join(remoteOutputs, `batch-${runId}.json`), statusFile]);
     const result: BatchResult = JSON.parse(fs.readFileSync(statusFile, "utf8"));
 
     colab([
       "download",
       "-s",
       gpuSession,
-      `${DRIVE}/outputs/batch-${runId}.execution.log`,
+      path.posix.join(remoteOutputs, `batch-${runId}.execution.log`),
       path.join(outputDir, `batch-${runId}.execution.log`),
     ]);
     if (result.log) {
       colab(["download", "-s", gpuSession, result.log, path.join(outputDir, `batch-${runId}.log`)]);
     }
 
-    const driveOutputsPrefix = `${DRIVE}/outputs/`;
+    const outputsPrefix = `${remoteOutputs}/`;
     for (const task of result.tasks ?? []) {
       const remotePaths = [...(task.files ?? []).map((f) => f.path), task.metadata];
       for (const source of remotePaths) {
-        if (!source.startsWith(driveOutputsPrefix)) {
+        if (!source.startsWith(outputsPrefix)) {
           throw new Error(`Unexpected remote output path: ${source}`);
         }
-        const rel = source.slice(driveOutputsPrefix.length);
+        const rel = source.slice(outputsPrefix.length);
         const dest = path.join(outputDir, rel);
         fs.mkdirSync(path.dirname(dest), { recursive: true });
         colab(["download", "-s", gpuSession, source, dest]);
       }
       for (const file of task.files ?? []) {
-        const rel = file.path.slice(driveOutputsPrefix.length);
+        const rel = file.path.slice(outputsPrefix.length);
         const local = path.join(outputDir, rel);
         if (fs.statSync(local).size !== file.bytes || digestFile(local) !== file.sha256) {
           throw new Error("Downloaded output checksum mismatch");
@@ -340,43 +339,27 @@ export function executePackages(
     throw err;
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
-    const cleanupFailed: string[] = [];
-    if (opts.cpuSession && cpuTouched) {
+    if (gpuAttempted) {
+      let stopFailed = false;
       try {
-        const r = colab(
-          ["exec", "-s", cpu],
-          `import shutil\nshutil.rmtree(${JSON.stringify(namespace)}, ignore_errors=True)\n`,
-          false,
-        );
-        if (r.returncode !== 0) cleanupFailed.push(`${cpu}:${namespace}`);
-      } catch {
-        cleanupFailed.push(`${cpu}:${namespace}`);
-      }
-    }
-    for (const [session, owned] of [
-      [gpuSession, gpuAttempted],
-      [cpu, ownCpu],
-    ] as const) {
-      if (!owned) continue;
-      try {
-        if (colab(["stop", "-s", session], undefined, false).returncode !== 0) {
-          cleanupFailed.push(session);
+        if (colab(["stop", "-s", gpuSession], undefined, false).returncode !== 0) {
+          stopFailed = true;
         }
       } catch {
-        cleanupFailed.push(session);
+        stopFailed = true;
       }
-    }
-    if (cleanupFailed.length > 0) {
-      const msg = `Could not clean up task resources: ${cleanupFailed.join(", ")}`;
-      process.stderr.write(msg + "\n");
-      if (primaryError === null) {
-        throw new Error(msg);
+      if (stopFailed) {
+        const msg = `Could not clean up GPU session: ${gpuSession}`;
+        process.stderr.write(msg + "\n");
+        if (primaryError === null) {
+          throw new Error(msg);
+        }
       }
     }
   }
 }
 
-export const COLAB_HELP = `instafy colab — 在 Colab 上执行 instafy pack 任务包（CPU 预检 + GPU 批处理）
+export const COLAB_HELP = `instafy colab — 直接在 Colab GPU 会话执行 instafy pack 任务包（免 Drive，按 sources.json 公网下载模型）
 
 用法:
   instafy colab <zip...> [选项]
@@ -384,9 +367,9 @@ export const COLAB_HELP = `instafy colab — 在 Colab 上执行 instafy pack �
 选项:
   --gpu <T4|L4|G4|A100|H100>   GPU 型号（默认 T4）
   --high-mem                   申请高内存 GPU 运行时
-  --cpu-session <名称>         复用已有 CPU 会话（执行后不停止）
-  -o, --output <目录>          本地结果收回目录（默认 colab/outputs）
-  --dry-run                    仅做本地完整性和脚本哈希复验，不连 Colab
+  --mirror                     优先使用 hf-mirror 镜像下载 HuggingFace 模型
+  -o, --output <目录>          本地结果收回目录（默认 ./outputs）
+  --dry-run                    仅做本地完整性、脚本哈希与下载源检查，不连 Colab
   --timeout <秒>               单任务超时秒数（默认 3600）
   -h, --help                   显示帮助
 
@@ -399,7 +382,7 @@ export const COLAB_HELP = `instafy colab — 在 Colab 上执行 instafy pack �
 export async function runColabCli(
   argv: string[],
   colabDir = DEFAULT_COLAB_DIR,
-  scriptsDir = DEFAULT_SCRIPTS_DIR,
+  scriptsDir?: string,
   deps: Omit<ExecuteDeps, "colabDir" | "scriptsDir"> = {},
 ): Promise<void> {
   if (argv.length === 0 || argv.includes("-h") || argv.includes("--help")) {
@@ -416,9 +399,8 @@ export async function runColabCli(
       if (!opts.gpu) throw new ColabUsageError("--gpu 缺少取值");
     } else if (token === "--high-mem") {
       opts.highMem = true;
-    } else if (token === "--cpu-session") {
-      opts.cpuSession = argv[++i];
-      if (!opts.cpuSession) throw new ColabUsageError("--cpu-session 缺少取值");
+    } else if (token === "--mirror") {
+      opts.mirror = true;
     } else if (token === "-o" || token === "--output" || token === "--out") {
       opts.output = argv[++i];
       if (!opts.output) throw new ColabUsageError(`${token} 缺少取值`);

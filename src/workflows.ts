@@ -170,6 +170,20 @@ export function loadBuiltinWorkflows(): Map<string, Workflow> {
   return loadIndex().byName;
 }
 
+/** 仅加载当前工作流目录（默认 ./workflows）下的工作流列表。 */
+export function loadLocalWorkflows(dir = workflowsDir()): Workflow[] {
+  if (!fs.existsSync(dir)) return [];
+  const items: Workflow[] = [];
+  for (const rel of listWorkflowFiles(dir).sort()) {
+    const workflow = readWorkflow(path.join(dir, rel));
+    if (!workflow.source) {
+      workflow.source = rel.split(path.sep).join("/");
+    }
+    items.push(workflow);
+  }
+  return items;
+}
+
 /** 按名称、相对路径（如 wan/wan2_2_14B_t2v）或磁盘路径找工作流。 */
 export function findWorkflow(spec: string): Workflow | undefined {
   const { byName, byPath } = loadIndex();

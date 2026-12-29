@@ -179,6 +179,12 @@
         }
       ]
     },
+    "diffusion_models/Minimax-h3_Singularity_ref2va_v3_pruned_int8.safetensors": {
+      "bytes": 20967647456,
+      "sha256": "3aa181e678330a715906865a68e6189fcc1202498092e9b98fe2e7eec095230c",
+      "status": "exact_novel_sha256",
+      "sources": []
+    },
     "diffusion_models/flux-2-klein-9b-fp8.safetensors": {
       "bytes": 9433061528,
       "sha256": "865ba09f5b4c3cbd3468a4bd3acb9fcb2f8740c54317482f0bcd4ed1d3655cee",

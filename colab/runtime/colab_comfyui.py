@@ -1,14 +1,19 @@
-"""Colab environment helpers used by task_runtime.py (no HTTP server, no public model downloads)."""
+"""Colab environment helpers used by task_runtime.py (direct GPU setup + verified public model download)."""
 import hashlib
 import importlib.metadata as md
+import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+from urllib.parse import urlsplit
 
 GiB = 2**30
 PINNED_GPU_PACKAGES = ('torch', 'torchvision', 'torchaudio', 'triton')
+APPROVED_HOSTS = {'huggingface.co', 'hf-mirror.com', 'civitai.com', 'www.civitai.com', 'civitai.red'}
+CIVITAI_HOSTS = {'civitai.com', 'www.civitai.com', 'civitai.red'}
 
 
 def cmd(*parts, **kwargs):
@@ -85,6 +90,65 @@ def install_deps(root, plugins):
         cmd(*args)
         # Verify in a fresh process, not against the notebook kernel's already-loaded modules.
         cmd(sys.executable, '-c', 'import torch, torchvision; print(torch.__version__, torch.version.cuda); assert torch.cuda.is_available(), "CUDA unavailable in the selected runtime"')
+
+
+def iter_model_urls(spec, mirror=False):
+    for src in spec.get('sources', []):
+        urls = [src['url']]
+        if src.get('mirror_url'):
+            if mirror:
+                urls.insert(0, src['mirror_url'])
+            else:
+                urls.append(src['mirror_url'])
+        for url in urls:
+            yield src.get('provider', ''), url
+
+
+def download_model(dest, spec, mirror=False):
+    if dest.exists():
+        if file_ok(dest, spec):
+            print('MODEL_VERIFIED:', dest.name, flush=True)
+            return
+        raise ValueError(f'Invalid existing local model: {dest}')
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    part = dest.with_name(dest.name + '.part')
+    if part.exists() and part.stat().st_size >= spec['bytes']:
+        if file_ok(part, spec):
+            part.replace(dest)
+            print('MODEL_READY:', dest.name, flush=True)
+            return
+        part.unlink()
+    urls = list(iter_model_urls(spec, mirror))
+    if not urls:
+        raise ValueError(f'No public download URL in sources.json for model: {dest.name}')
+    for provider, url in urls:
+        parsed = urlsplit(url)
+        if parsed.scheme != 'https' or parsed.hostname not in APPROVED_HOSTS or parsed.username or parsed.password:
+            raise ValueError(f'Unapproved download origin for {dest.name}: {parsed.hostname}')
+        print('MODEL_DOWNLOAD:', dest.name, 'from', parsed.hostname, flush=True)
+        extra = []
+        config = None
+        if provider == 'civitai' and parsed.hostname in CIVITAI_HOSTS:
+            token = os.getenv('CIVITAI_TOKEN', '')
+            if token:
+                if not re.fullmatch(r'[\w.\-]+', token, re.ASCII):
+                    raise ValueError('CIVITAI_TOKEN has unexpected characters')
+                extra = ['--config', '-']
+                config = f'header = "Authorization: Bearer {token}"\n'
+        try:
+            cmd(
+                'curl', '--fail', '--location', '--retry', '3', '--retry-delay', '2',
+                '--connect-timeout', '20', '--proto', '=https', '--proto-redir', '=https',
+                '--continue-at', '-', '--output', part, *extra, url, input=config, text=True,
+            )
+        except subprocess.CalledProcessError:
+            continue
+        if file_ok(part, spec):
+            part.replace(dest)
+            print('MODEL_READY:', dest.name, flush=True)
+            return
+        raise ValueError(f'Downloaded model failed size/SHA-256 verification: {dest.name}')
+    raise RuntimeError(f'No reachable verified URL for model: {dest.name}')
 
 
 def confirm_gpu(root, specifications):

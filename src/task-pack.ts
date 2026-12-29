@@ -12,11 +12,11 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   DEFAULT_COLAB_DIR,
-  DEFAULT_SCRIPTS_DIR,
   STANDALONE_RUNNER_PATH,
   loadPackage,
   loadScriptCatalog,
   packTask,
+  resolveScriptsDir,
   type NormalizedTask,
   type SourcesConfig,
 } from "./colab-package.js";
@@ -50,7 +50,7 @@ export async function packTaskFile(
   if (!fs.existsSync(absTask) || !fs.statSync(absTask).isFile()) {
     throw new Error(`找不到任务文件: ${taskFilePath}`);
   }
-  const scriptsDir = opts.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
+  const scriptsDir = resolveScriptsDir(opts.scriptsDir);
   const colabDir = opts.colabDir ?? DEFAULT_COLAB_DIR;
   const sourcesPath = path.join(colabDir, "sources.json");
   if (!fs.existsSync(sourcesPath)) {

@@ -7,14 +7,14 @@ import fs from "node:fs";
 import path from "node:path";
 import type { PromptGraph, PromptNode } from "./client.js";
 import {
+  cwdScriptsDir,
   DEFAULT_COLAB_DIR,
-  DEFAULT_SCRIPTS_DIR,
   parseWorkflowScript,
   pathIn,
   type ScriptParamSpec,
   type SourcesConfig,
 } from "./colab-package.js";
-import { findWorkflow, loadBuiltinWorkflows, MEDIA_PARAMS, type Binding, type ParamKey } from "./workflows.js";
+import { findWorkflow, loadLocalWorkflows, MEDIA_PARAMS, workflowsDir, type Binding, type ParamKey } from "./workflows.js";
 
 const VIDEO_SAVE_NODES = new Set(["SaveVideo", "VHS_VideoCombine", "SaveAnimatedWEBP", "SaveAnimatedWEBM"]);
 const MODEL_LOADER_NODES = new Set(["UNETLoader", "UnetLoaderGGUF", "UnetLoaderGGUFAdvanced", "CheckpointLoaderSimple"]);
@@ -64,7 +64,135 @@ const KNOWN_NODE_PLUGINS: Record<string, string> = {
   VHS_LoadAudio: "ComfyUI-VideoHelperSuite",
   PathchSageAttentionKJ: "comfyui-kjnodes",
   PatchSageAttentionKJ: "comfyui-kjnodes",
+  MiniMaxH3MemoryEfficientSageAttentionPatch: "comfyui-kjnodes",
+  "easy mathFloat": "comfyui-easy-use",
 };
+
+const DIRECTOR_HELPERS_PY = `
+def _snap_dim32(value):
+    return max(32, int(round(value / 32.0)) * 32)
+
+
+def _snap_17k5(frames):
+    clamped = max(5, int(round(frames)))
+    k = max(0, int(round((clamped - 5) / 17.0)))
+    return 17 * k + 5
+
+
+def _round_fps(fps):
+    nearest = round(fps)
+    return float(nearest) if abs(fps - nearest) < 0.01 else round(fps, 3)
+
+
+def _parse_rate(raw):
+    if not raw or raw in ('0/0', 'N/A'):
+        return 0.0
+    if '/' in str(raw):
+        num, den = str(raw).split('/', 1)
+        den_f = float(den)
+        return float(num) / den_f if den_f > 0 else 0.0
+    return float(raw)
+
+
+def probe_video_meta(video_path):
+    if not shutil.which('ffprobe'):
+        raise RuntimeError('ffprobe is required to inspect the primary reference video for MiniMaxH3Director')
+    cmd = ['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_streams', '-show_format', '-of', 'json', str(video_path)]
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    data = json.loads(proc.stdout)
+    streams = data.get('streams') or []
+    if not streams:
+        raise ValueError(f'No video stream found in {video_path}')
+    stream = streams[0]
+    width, height = int(stream.get('width') or 0), int(stream.get('height') or 0)
+    rotation = 0
+    tags = stream.get('tags') or {}
+    if 'rotate' in tags:
+        try:
+            rotation = int(float(tags['rotate']))
+        except (TypeError, ValueError):
+            rotation = 0
+    for side in stream.get('side_data_list') or []:
+        if 'rotation' in side:
+            try:
+                rotation = int(float(side['rotation']))
+            except (TypeError, ValueError):
+                pass
+    if abs(rotation) % 180 == 90:
+        width, height = height, width
+    fps = _parse_rate(stream.get('avg_frame_rate')) or _parse_rate(stream.get('r_frame_rate')) or 24.0
+    duration_raw = stream.get('duration') or (data.get('format') or {}).get('duration')
+    duration = float(duration_raw) if duration_raw not in (None, '', 'N/A') else 0.0
+    nb_raw = stream.get('nb_frames')
+    frame_count = int(nb_raw) if nb_raw not in (None, '', 'N/A') else 0
+    if frame_count <= 0 and duration > 0 and fps > 0:
+        frame_count = max(1, int(round(duration * fps)))
+    if duration <= 0 and frame_count > 0 and fps > 0:
+        duration = frame_count / fps
+    if width <= 0 or height <= 0 or frame_count <= 0:
+        raise ValueError(f'Unable to determine video dimensions/frame_count from {video_path}')
+    return {'width': width, 'height': height, 'fps': fps, 'duration': duration, 'frame_count': frame_count}
+
+
+def build_video_segments(total_frames, max_segment_frames=260, ref_image_size='max'):
+    safe_total = max(1, int(round(total_frames)))
+    safe_max = max(39, int(round(max_segment_frames)))
+    count = 1 if safe_total <= safe_max else (safe_total + safe_max - 1) // safe_max
+    segments, cursor = [], 0
+    for i in range(count):
+        remaining, left_count = safe_total - cursor, count - i
+        if left_count == 1:
+            length = remaining
+        else:
+            target = remaining / left_count
+            min_allowed = max(22, remaining - safe_max * (left_count - 1))
+            max_allowed = min(safe_max, remaining - 22 * (left_count - 1))
+            snapped = _snap_17k5(target)
+            length = snapped if min_allowed <= snapped <= max_allowed else max(min_allowed, min(max_allowed, int(round(target))))
+        segments.append({
+            'id': f'seg-{i}', 'start': cursor, 'length': length, 'frameCount': length,
+            'taskType': '', 'prompt': '', 'negativePrompt': '', 'refs': [], 'refAudios': [], 'refVideos': [],
+            'referenceVideo': {'videoFile': '', 'fileName': '', 'type': 'input', 'subfolder': ''},
+            'genImage': {'imageFile': '', 'fileName': ''}, 'refImageSize': ref_image_size,
+        })
+        cursor += length
+    return segments
+
+
+def build_director_timeline(base_timeline, task_type, prompt, width, height, fps, total_frames, primary_video, video_meta, ref_images, extra_videos, max_segment_frames=260):
+    tl = json.loads(json.dumps(base_timeline)) if isinstance(base_timeline, dict) else {'version': 4}
+    ref_max_size = max(width, height)
+    segments = build_video_segments(total_frames, max_segment_frames, 'max')
+    image_refs = [{'index': i, 'imageFile': p, 'fileName': Path(p).name, 'type': 'input', 'subfolder': ''} for i, p in enumerate(ref_images)]
+    video_refs = [{'index': i, 'videoFile': p, 'fileName': Path(p).name, 'type': 'input', 'subfolder': ''} for i, p in enumerate(extra_videos)]
+    tl.update({'version': 4, 'editMode': 'global', 'totalFrames': total_frames, 'frameRate': fps, 'width': width, 'height': height, 'refMaxSize': ref_max_size})
+    out_cfg = dict(tl.get('output') or {})
+    out_cfg.update({'mode': 'fixed', 'multiple': 32, 'longEdge': ref_max_size, 'width': width, 'height': height, 'exportMode': 'all'})
+    tl['output'] = out_cfg
+    glob = dict(tl.get('global') or {})
+    glob.update({'taskType': task_type, 'prompt': prompt, 'refs': image_refs, 'refVideos': video_refs})
+    tl['global'] = glob
+    tl['segments'] = segments
+    if primary_video and video_meta:
+        tl['timelineMode'] = 'video'
+        clip = {
+            'id': 'clip-0', 'fileName': Path(primary_video).name, 'videoFile': primary_video, 'subfolder': '', 'type': 'input',
+            'width': video_meta['width'], 'height': video_meta['height'], 'storageWidth': width, 'storageHeight': height,
+            'duration': video_meta['duration'], 'nativeFps': fps, 'nativeFrameCount': video_meta['frame_count'],
+            'sourceFrameCount': video_meta['frame_count'], 'frames': [], 'frameMap': [], 'deletedSourceRanges': [],
+        }
+        tl['video'] = clip
+        tl['videoClips'] = [dict(clip)]
+        ws = dict((tl.get('videoWorkspaces') or {}).get('rv2v') or {})
+        ws.update({
+            'selectedIndex': 0, 'currentFrame': 0, 'editMode': 'global', 'totalFrames': total_frames,
+            'frameRate': fps, 'storageWidth': width, 'storageHeight': height,
+            'video': dict(clip), 'videoClips': [dict(clip)], 'segments': [dict(s) for s in segments],
+            'globalCommon': {'commonEnabled': False, 'commonCollapsed': False, 'prompt': prompt, 'refs': image_refs, 'refAudios': [], 'refVideos': video_refs},
+        })
+        tl['videoWorkspaces'] = {'rv2v': ws}
+    return tl
+`;
 
 const SCALAR_PARAM_KEYS = ["width", "height", "seed", "steps", "cfg", "seconds", "fps"] as const;
 type ScalarParamKey = (typeof SCALAR_PARAM_KEYS)[number];
@@ -72,7 +200,9 @@ type ScalarParamKey = (typeof SCALAR_PARAM_KEYS)[number];
 export interface CompileWorkflowOptions {
   /** Colab directory containing `sources.json` (defaults to package `colab/`). */
   colabDir?: string;
-  /** Target scripts directory (defaults to package `scripts/`). */
+  /** Source workflows directory for `compileAllWorkflows` (defaults to `./workflows`). */
+  workflowsDir?: string;
+  /** Target scripts directory (defaults to `./scripts` in current working directory). */
   scriptsDir?: string;
   /** Overwrite an existing `.py` workflow file. */
   force?: boolean;
@@ -158,12 +288,19 @@ function normalizeWorkflowName(raw: string): string {
   return `${segments.join("/")}.json`;
 }
 
-function loadSyncedWorkflow(spec: string): {
+function loadSyncedWorkflow(spec: string, customWorkflowsDir?: string): {
   graph: PromptGraph;
   bindings: Partial<Record<ParamKey, Binding>>;
   workflowName: string;
 } {
-  const synced = findWorkflow(spec);
+  let synced = customWorkflowsDir
+    ? loadLocalWorkflows(customWorkflowsDir).find(
+        (w) =>
+          w.name === spec ||
+          w.source === spec ||
+          (w.source && w.source.replace(/\.json$/i, "") === spec.replace(/\.json$/i, "")),
+      )
+    : findWorkflow(spec);
   if (!synced) {
     throw new Error(`在本地 workflows/ 中找不到工作流 "${spec}"，请先运行 instafy sync 或用 instafy workflows 查看可用名称`);
   }
@@ -308,11 +445,11 @@ function detectModelsAndPlugins(
  * Python workflow script (`scripts/<source>.py`).
  */
 export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions = {}): CompileWorkflowResult {
-  const { graph, bindings, workflowName } = loadSyncedWorkflow(sourceSpec);
+  const { graph, bindings, workflowName } = loadSyncedWorkflow(sourceSpec, opts.workflowsDir);
   const warnings: string[] = [];
   const scriptRel = workflowName.replace(/\.json$/i, ".py");
   const colabDir = opts.colabDir ?? DEFAULT_COLAB_DIR;
-  const scriptsRoot = opts.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
+  const scriptsRoot = opts.scriptsDir ?? cwdScriptsDir();
   const scriptPath = pathIn(scriptsRoot, scriptRel);
 
   if (!opts.dryRun && !opts.force && fs.existsSync(scriptPath)) {
@@ -326,7 +463,32 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
 
   const ordered = reachableAndSorted(graph);
   const reachableSet = new Set(ordered);
-  const isH3 = workflowName.startsWith("pi-H3/") || workflowName.startsWith("minimax_h3/");
+  const directorNodeId = ordered.find((id) => graph[id].class_type === "MiniMaxH3Director");
+  const directorNode = directorNodeId ? graph[directorNodeId] : undefined;
+  const directorTimelineRaw =
+    directorNode && typeof directorNode.inputs.timeline_data === "string" ? directorNode.inputs.timeline_data : "";
+  let directorBaseTimeline: Record<string, unknown> = {};
+  if (directorTimelineRaw) {
+    try {
+      const parsed = JSON.parse(directorTimelineRaw);
+      if (isPlainObject(parsed)) directorBaseTimeline = parsed;
+    } catch {
+      directorBaseTimeline = {};
+    }
+  }
+  const directorTaskType =
+    directorNode && typeof directorNode.inputs.task_type === "string"
+      ? directorNode.inputs.task_type
+      : "rv2v — 参考素材改视频(Reference Video Edit)";
+  const directorIsVideoTimeline =
+    Boolean(directorNode) &&
+    (directorBaseTimeline.timelineMode === "video" || /^(rv2v|v2v|r2v)\b/i.test(directorTaskType));
+  const isH3 =
+    workflowName.startsWith("pi-H3/") ||
+    workflowName.startsWith("minimax_h3/") ||
+    workflowName.startsWith("minimax_h3_director/") ||
+    Boolean(directorNode) ||
+    ordered.some((id) => /^(MiniMaxH3|H3Upscale|H3VideoFit|OpenH3|pi-Flow)/i.test(graph[id].class_type));
 
   // Filter bindings to reachable nodes
   const activeBinding = (key: ParamKey): Binding | undefined => {
@@ -471,8 +633,12 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
     const ct = graph[id].class_type;
     if (ct === "MiniMaxH3DirectorRefine") {
       bindNumericTarget(id, "megapixels", "megapixels", { type: "number", min: 0.1, max: 16 });
+      bindNumericTarget(id, "passes", "refine_passes", { type: "integer", min: 1, max: 4 });
       bindNumericTarget(id, "refine_passes", "refine_passes", { type: "integer", min: 1, max: 4 });
       bindNumericTarget(id, "denoise", "refine_denoise", { type: "number", min: 0.01, max: 1 });
+      if (directorNodeId) {
+        overrideMap.set(`${id}\0tile_count`, "1");
+      }
       const sigmasLink = graph[id].inputs.sigmas;
       if (isLink(sigmasLink) && graph[sigmasLink[0]]?.class_type === "BasicScheduler") {
         bindNumericTarget(sigmasLink[0], "steps", "refine_steps", { type: "integer", min: 1, max: 100 });
@@ -493,11 +659,62 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
     declareParam("height", defaultParamSpec("height", isH3), Number(first.inputs.height) || 1024);
   }
 
+  // Fallback auto-bind common 1st-pass width/height/seed/steps/cfg when workflow omitted instafy:* titles
+  if (!("width" in paramSpecs) || !("height" in paramSpecs)) {
+    const latentNode = ordered.find((id) =>
+      /^(Empty.*Latent.*|Flux2Scheduler|LatentImage)$/i.test(graph[id].class_type) &&
+      "width" in graph[id].inputs &&
+      "height" in graph[id].inputs,
+    );
+    if (latentNode) {
+      if (!("width" in paramSpecs)) bindNumericTarget(latentNode, "width", "width", defaultParamSpec("width", isH3));
+      if (!("height" in paramSpecs)) bindNumericTarget(latentNode, "height", "height", defaultParamSpec("height", isH3));
+    }
+  }
+  if (!("seed" in paramSpecs)) {
+    const seedNode = ordered.find(
+      (id) =>
+        (graph[id].class_type === "KSampler" && "seed" in graph[id].inputs) ||
+        (graph[id].class_type === "KSamplerAdvanced" && "noise_seed" in graph[id].inputs) ||
+        (graph[id].class_type === "RandomNoise" && "noise_seed" in graph[id].inputs),
+    );
+    if (seedNode) {
+      const seedField = "seed" in graph[seedNode].inputs ? "seed" : "noise_seed";
+      bindNumericTarget(seedNode, seedField, "seed", defaultParamSpec("seed", isH3));
+    }
+  }
+  if (ksamplers.length >= 1) {
+    if (!("steps" in paramSpecs)) bindNumericTarget(ksamplers[0], "steps", "steps", defaultParamSpec("steps", isH3));
+    if (!("cfg" in paramSpecs)) bindNumericTarget(ksamplers[0], "cfg", "cfg", defaultParamSpec("cfg", isH3));
+  }
+
+  if (directorNodeId && directorNode) {
+    declareParam("width", defaultParamSpec("width", true), Number(directorNode.inputs.width) || 640);
+    declareParam("height", defaultParamSpec("height", true), Number(directorNode.inputs.height) || 1152);
+    declareParam("fps", defaultParamSpec("fps", true), Number(directorNode.inputs.frame_rate) || 24);
+    declareParam("seconds", { type: "number", min: 0.1, max: 600 }, null);
+    declareParam("max_segment_frames", { type: "integer", min: 39, max: 260 }, null);
+    overrideMap.set(`${directorNodeId}\0width`, "_dir_width");
+    overrideMap.set(`${directorNodeId}\0height`, "_dir_height");
+    overrideMap.set(`${directorNodeId}\0ref_max_size`, "max(_dir_width, _dir_height)");
+    overrideMap.set(`${directorNodeId}\0frame_rate`, "_dir_fps");
+    overrideMap.set(`${directorNodeId}\0total_frames`, "_dir_total_frames");
+    overrideMap.set(`${directorNodeId}\0timeline_data`, "_dir_timeline_json");
+    overrideMap.set(`${directorNodeId}\0clear_vram_between_segments`, "True");
+    overrideMap.set(`${directorNodeId}\0clear_vram_before_refine`, "True");
+  }
+
   const { models, missingModels, plugins } = detectModelsAndPlugins(graph, ordered, sourcesCfg);
 
   const references = {
-    images: { min: inferMinRefs(imageSlots), max: imageSlots.length },
-    videos: { min: inferMinRefs(videoSlots), max: videoSlots.length },
+    images: {
+      min: inferMinRefs(imageSlots),
+      max: directorNode ? Math.max(imageSlots.length, 9) : imageSlots.length,
+    },
+    videos: {
+      min: directorIsVideoTimeline ? Math.max(inferMinRefs(videoSlots), 1) : inferMinRefs(videoSlots),
+      max: directorIsVideoTimeline ? Math.max(videoSlots.length, 3) : videoSlots.length,
+    },
   };
 
   const specObj = {
@@ -512,11 +729,13 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
   const lines: string[] = [
     `"""Script implementation of ${workflowName} (imported from ComfyUI workflow)."""`,
     "import json",
+    ...(directorNode ? ["import shutil", "import subprocess", "from pathlib import Path"] : []),
     "",
     `NAME = ${JSON.stringify(workflowName)}`,
     `SPEC = json.loads(r"""`,
     JSON.stringify(specObj, null, 2),
     `""")`,
+    ...(directorNode ? [DIRECTOR_HELPERS_PY] : []),
     "",
     "",
     "def run(ctx, params, refs):",
@@ -530,6 +749,36 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
   for (const { key, defaultVal } of scalarDecls) {
     const cleanDefault = key === "seed" ? 42 : defaultVal;
     lines.push(`    ${key} = params.get(${JSON.stringify(key)}, ${pyLiteral(cleanDefault)})`);
+  }
+
+  if (directorNode) {
+    const defaultTotalFrames = Number(directorNode.inputs.total_frames) || 124;
+    lines.push("    _dir_staged_images = [ctx.stage_input(p, 'images', i) for i, p in enumerate(ref_images)]");
+    lines.push("    _dir_staged_videos = [ctx.stage_input(p, 'videos', i) for i, p in enumerate(ref_videos)]");
+    if (directorIsVideoTimeline) {
+      lines.push("    if not _dir_staged_videos:");
+      lines.push(`        raise ValueError(${JSON.stringify(`${workflowName} requires at least one reference video`)})`);
+      lines.push("    _dir_video_meta = probe_video_meta(ref_videos[0])");
+      lines.push("    _dir_fps = float(params.get('fps', _round_fps(_dir_video_meta['fps'])))");
+      lines.push("    _dir_total_frames = max(5, min(_dir_video_meta['frame_count'], int(round(float(seconds) * _dir_fps)))) if seconds is not None else _dir_video_meta['frame_count']");
+    } else {
+      lines.push("    _dir_video_meta = probe_video_meta(ref_videos[0]) if ref_videos else None");
+      lines.push("    _dir_fps = float(fps)");
+      lines.push(`    _dir_total_frames = max(5, int(round(float(seconds) * _dir_fps))) if seconds is not None else (${defaultTotalFrames})`);
+    }
+    lines.push("    _dir_width = _snap_dim32(width)");
+    lines.push("    _dir_height = _snap_dim32(height)");
+    lines.push("    _dir_default_seg = 260");
+    lines.push("    try:");
+    lines.push("        import torch");
+    lines.push("        if torch.cuda.is_available() and torch.cuda.get_device_properties(0).total_memory <= 28 * (1024 ** 3):");
+    lines.push("            _dir_default_seg = 124");
+    lines.push("    except Exception:");
+    lines.push("        pass");
+    lines.push("    _dir_max_seg = int(max_segment_frames) if max_segment_frames is not None else _dir_default_seg");
+    lines.push(
+      `    _dir_timeline_json = json.dumps(build_director_timeline(${pyLiteral(directorBaseTimeline)}, ${pyLiteral(directorTaskType)}, prompt, _dir_width, _dir_height, _dir_fps, _dir_total_frames, _dir_staged_videos[0] if _dir_staged_videos else None, _dir_video_meta, _dir_staged_images, _dir_staged_videos[1:], max_segment_frames=_dir_max_seg), ensure_ascii=False)`,
+    );
   }
 
   for (const slot of imageSlots) {
@@ -714,14 +963,16 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
 }
 
 /**
- * Compile all synced local workflows under `workflows/` into `scripts/`.
+ * Compile all synced local workflows under current `./workflows` into `./scripts`.
  * Existing scripts are skipped unless `opts.force` is true.
  */
 export function compileAllWorkflows(opts: CompileWorkflowOptions = {}): CompileAllResult {
-  const scriptsRoot = opts.scriptsDir ?? DEFAULT_SCRIPTS_DIR;
-  const workflows = [...loadBuiltinWorkflows().values()].sort((a, b) =>
-    (a.source ?? a.name).localeCompare(b.source ?? b.name),
-  );
+  const wfDir = opts.workflowsDir ?? workflowsDir();
+  const scriptsRoot = opts.scriptsDir ?? cwdScriptsDir();
+  const workflows = loadLocalWorkflows(wfDir);
+  if (workflows.length === 0) {
+    throw new Error(`在 ${wfDir} 下找不到可编译的工作流（请先运行 instafy sync）`);
+  }
   const compiled: CompileWorkflowResult[] = [];
   const skipped: Array<{ workflow: string; scriptPath: string; reason: string }> = [];
   const failed: Array<{ workflow: string; error: string }> = [];
@@ -742,7 +993,7 @@ export function compileAllWorkflows(opts: CompileWorkflowOptions = {}): CompileA
       continue;
     }
     try {
-      compiled.push(compileWorkflow(spec, opts));
+      compiled.push(compileWorkflow(spec, { ...opts, scriptsDir: scriptsRoot }));
     } catch (err) {
       failed.push({ workflow: workflowName, error: (err as Error).message });
     }

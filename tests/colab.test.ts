@@ -9,7 +9,6 @@ import { compileAllWorkflows, compileWorkflow } from "../dist/compile.js";
 import {
   DEFAULT_COLAB_DIR,
   DEFAULT_SCRIPTS_DIR,
-  DRIVE,
   buildRemoteWrapper,
   describeColabWorkflow,
   executePackages,
@@ -316,9 +315,9 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(called, false);
 
     const wrapper = buildRemoteWrapper(
-      ["preflight", "/content/it's-a-task.zip"],
+      ["run", "/content/it's-a-task.zip"],
       "/content/runtime",
-      "/content/drive/MyDrive/aigc/log.txt",
+      "/content/runtime/outputs/log.txt",
     );
     const parse = spawnSync("python3", ["-B", "-c", `import ast, sys; ast.parse(sys.stdin.read())`], {
       input: wrapper,
@@ -327,19 +326,25 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(parse.status, 0, parse.stderr);
   });
 
-  it("CPU preflight failure never provisions GPU and cleans up owned CPU", () => {
-    const archive = pack("cpu-fail");
-    const calls: string[][] = [];
-    const fakeColab: ColabRunner = (args, code) => {
-      calls.push([...args]);
-      if (code && code.includes("preflight")) throw new Error("preflight failed");
-      return { returncode: 0 };
-    };
-    assert.throws(() =>
-      executePackages([archive], { gpu: "T4" }, { colab: fakeColab, catalog: () => [cfg, scripts] }),
+  it("rejects models without public download URL before provisioning GPU", () => {
+    const archive = pack("no-url-1");
+    const cfgNoUrl = structuredClone(cfg);
+    for (const m of Object.keys(cfgNoUrl.models)) {
+      cfgNoUrl.models[m].sources = [];
+    }
+    let called = false;
+    assert.throws(
+      () =>
+        executePackages([archive], { gpu: "T4" }, {
+          colab: () => {
+            called = true;
+            return { returncode: 0 };
+          },
+          catalog: () => [cfgNoUrl, scripts],
+        }),
+      /missing public download URL/,
     );
-    assert.equal(calls.some((a) => a.includes("--gpu")), false);
-    assert.equal(calls.some((a) => a[0] === "stop" && a[a.length - 1].startsWith("task-cpu-")), true);
+    assert.equal(called, false);
   });
 
   it("rejects duplicate task ids (case-insensitive) before contacting colab", () => {
@@ -360,7 +365,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
     assert.equal(called, false);
   });
 
-  it("downloads and verifies outputs on success, detects corruption, and always releases owned GPU", () => {
+  it("runs directly on GPU without CPU session or Drive mount, verifies outputs, and always stops GPU", () => {
     const archives = [pack("one"), pack("two")];
     for (const corrupt of [false, true]) {
       const calls: string[][] = [];
@@ -371,17 +376,16 @@ describe("Colab TS script-mode packaging and orchestration", () => {
           const src = args[args.length - 2];
           const dest = args[args.length - 1];
           const base = path.posix.basename(src);
-          if (base.endsWith("-staged.json")) {
-            fs.writeFileSync(dest, JSON.stringify({ status: "ready" }));
-          } else if (base.startsWith("batch-") && base.endsWith(".json")) {
+          const remoteOutputs = path.posix.dirname(src);
+          if (base.startsWith("batch-") && base.endsWith(".json")) {
             const runId = base.replace(/^batch-/, "").replace(/\.json$/, "");
             const tasks = ["one", "two"].map((id) => ({
               id,
               status: "success",
-              metadata: `${DRIVE}/outputs/${id}/${runId}/result.json`,
+              metadata: `${remoteOutputs}/${id}/${runId}/result.json`,
               files: [
                 {
-                  path: `${DRIVE}/outputs/${id}/${runId}/result.png`,
+                  path: `${remoteOutputs}/${id}/${runId}/result.png`,
                   bytes: PNG.length,
                   sha256: digestBuffer(PNG),
                 },
@@ -402,7 +406,7 @@ describe("Colab TS script-mode packaging and orchestration", () => {
           () =>
             executePackages(
               archives,
-              { gpu: "T4", cpuSession: "user-cpu", output: outDir },
+              { gpu: "T4", output: outDir },
               { colab: fakeColab, catalog: () => [cfg, scripts] },
             ),
           /checksum/,
@@ -410,15 +414,17 @@ describe("Colab TS script-mode packaging and orchestration", () => {
       } else {
         const result = executePackages(
           archives,
-          { gpu: "T4", cpuSession: "user-cpu", output: outDir },
+          { gpu: "T4", output: outDir },
           { colab: fakeColab, catalog: () => [cfg, scripts] },
         );
         assert.equal(result?.tasks?.length, 2);
         assert.ok(calls.some((a) => a[0] === "upload" && a[a.length - 1].endsWith("/scripts/pony/pony_t2i.py")));
+        assert.ok(calls.some((a) => a[0] === "upload" && a[a.length - 1].endsWith("/sources.json")));
       }
+      assert.equal(calls.filter((a) => a[0] === "new").length, 1);
       assert.equal(calls.filter((a) => a.includes("--gpu")).length, 1);
+      assert.equal(calls.some((a) => a[0] === "drivemount"), false);
       assert.equal(calls.some((a) => a[0] === "stop" && a[a.length - 1].startsWith("task-gpu-")), true);
-      assert.equal(calls.some((a) => a[0] === "stop" && a[a.length - 1] === "user-cpu"), false);
     }
   });
 
@@ -562,5 +568,16 @@ assert 'UnetLoaderGGUF' in names and 'TextEncodeQwenImage21' in names and 'KSamp
     assert.ok(wan.params.includes("steps"), JSON.stringify(wan.params));
     assert.ok(wan.params.includes("split_step"), JSON.stringify(wan.params));
     assert.ok(wan.code.includes("ctx.clear_vram()"));
+
+    // Check auto dynamic timeline + 2-pass refine + references on MiniMaxH3Director workflows
+    const dirWf = first.compiled.find((r) => r.workflow === "minimax_h3_director/minimax_h3_singularity.json");
+    assert.ok(dirWf, "minimax_h3_director/minimax_h3_singularity.json should be compiled");
+    assert.deepEqual(dirWf.references, { images: { min: 0, max: 9 }, videos: { min: 1, max: 3 } });
+    for (const key of ["width", "height", "megapixels", "refine_steps", "refine_denoise", "refine_passes", "seconds", "max_segment_frames"]) {
+      assert.ok(dirWf.params.includes(key), `missing param ${key} in ${JSON.stringify(dirWf.params)}`);
+    }
+    assert.ok(dirWf.code.includes("build_director_timeline("));
+    assert.ok(dirWf.code.includes("clear_vram_between_segments=True"));
+    assert.ok(dirWf.code.includes("tile_count=1"));
   });
 });

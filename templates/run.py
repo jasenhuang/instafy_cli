@@ -179,15 +179,26 @@ class ScriptContext:
             return self
         if str(self.root) not in sys.path:
             sys.path.insert(0, str(self.root))
+        os.environ.setdefault('PYTORCH_CUDA_ALLOC_CONF', 'expandable_segments:True')
         os.chdir(self.root)
         old_argv = sys.argv
         sys.argv = [str(self.root / 'main.py')]
         try:
             import folder_paths  # noqa: F401
-            import comfy.model_management  # noqa: F401
+            import comfy.model_management as mm
             import nodes
         finally:
             sys.argv = old_argv
+        try:
+            import torch
+            if torch.cuda.is_available():
+                total_vram = torch.cuda.get_device_properties(0).total_memory
+                if total_vram <= 28 * (1024 ** 3):
+                    min_reserve = int(2.5 * (1024 ** 3))
+                    if getattr(mm, 'EXTRA_RESERVED_VRAM', 0) < min_reserve:
+                        mm.EXTRA_RESERVED_VRAM = min_reserve
+        except Exception:
+            pass
         self._nodes = nodes
         self._apply_output_dir()
         try:

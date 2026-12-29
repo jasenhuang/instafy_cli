@@ -18,6 +18,21 @@ export const DEFAULT_SCRIPTS_DIR = path.join(PKG_ROOT, "scripts");
 export const DEFAULT_COLAB_DIR = path.join(PKG_ROOT, "colab");
 export const STANDALONE_RUNNER_PATH = path.join(PKG_ROOT, "templates", "run.py");
 
+/** 当前目录下的 scripts/ 目录（instafy compile 默认输出目录）。 */
+export function cwdScriptsDir(): string {
+  return path.resolve("scripts");
+}
+
+/** 优先读取当前目录 ./scripts（存在时），否则回退到内置 scripts/。 */
+export function resolveScriptsDir(override?: string): string {
+  if (override) return path.resolve(override);
+  const local = cwdScriptsDir();
+  if (fs.existsSync(local) && fs.statSync(local).isDirectory()) {
+    return local;
+  }
+  return DEFAULT_SCRIPTS_DIR;
+}
+
 export const MAX_PACKAGE_BYTES = 2 * 1024 ** 3;
 const MAX_METADATA_BYTES = 2 * 1024 ** 2;
 const TASK_KEYS = new Set([
@@ -455,7 +470,13 @@ export function packTask(
       if (typeof name !== "string" || path.isAbsolute(name)) {
         throw new Error("Reference paths must be relative to task.json");
       }
-      const source = pathIn(taskDir, name);
+      let source = pathIn(taskDir, name);
+      if (!fs.existsSync(source)) {
+        const cwdCandidate = pathIn(process.cwd(), name);
+        if (fs.existsSync(cwdCandidate)) {
+          source = cwdCandidate;
+        }
+      }
       if (!fs.existsSync(source) || !fs.statSync(source).isFile() || fs.statSync(source).size === 0) {
         throw new Error(`Missing or empty reference file: ${name}`);
       }

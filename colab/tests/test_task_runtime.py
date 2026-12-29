@@ -187,39 +187,33 @@ class LoaderSecurityTests(TaskFixture):
 
 
 class RuntimeTests(TaskFixture):
-    def test_drive_guard_rejects_an_unmounted_directory(self):
-        with patch.object(Path, 'is_mount', return_value=False), patch.object(Path, 'is_dir', return_value=True):
-            with self.assertRaisesRegex(RuntimeError, 'not mounted'):
-                runtime.require_drive()
-        with patch.object(Path, 'is_mount', return_value=True), patch.object(Path, 'is_dir', return_value=True):
-            runtime.require_drive()
+    def write_sources_file(self):
+        sources_models = {}
+        for name, spec in self.cfg['models'].items():
+            sources_models[name] = {
+                'bytes': spec['bytes'],
+                'sha256': spec['sha256'],
+                'sources': [{'provider': 'hf', 'url': f'https://huggingface.co/example/repo/resolve/main/{name}'}],
+            }
+        sources_path = self.base / 'batch-sources.json'
+        sources_path.write_text(json.dumps({'schema_version': 1, 'models': sources_models}))
+        return sources_path
 
-    def test_preflight_rejects_non_script_package(self):
+    def test_run_batch_rejects_non_script_package(self):
         graph_pkg = self.pack_graph_for_rejection()
+        sources_path = self.write_sources_file()
         with self.assertRaisesRegex(ValueError, 'only supports script'):
-            runtime.preflight([graph_pkg], self.cache, self.base / 'stage', self.base / 'ready.json')
+            runtime.run_batch([graph_pkg], sources_path, self.base / 'comfy', self.base / 'out', 'run-reject')
 
-    def test_cpu_preflight_checks_shared_models_once_then_stages(self):
-        archives = [self.pack_script('one'), self.pack_script('two')]
-        stage = self.base / 'stage'
-        report = self.base / 'ready.json'
-        with patch.object(runtime, 'file_ok', wraps=runtime.file_ok) as check, patch.object(
-            runtime, 'confirm_gpu'
-        ) as gpu, redirect_stdout(io.StringIO()):
-            result = runtime.preflight(archives, self.cache, stage, report)
-            self.assertEqual(check.call_count, 2)
-            gpu.assert_not_called()
-        self.assertEqual(result['status'], 'ready')
-        self.assertEqual(len(result['packages']), 2)
-        for row in result['packages']:
-            self.assertEqual(runtime.digest(Path(row['path'])), row['sha256'])
-
-    def test_bad_cache_and_bad_video_fail_before_staging(self):
+    def test_resolve_download_specs_requires_public_url_and_matching_checksum(self):
         archive = self.pack_script()
-        (self.cache / self.spec['models'][0]).write_bytes(b'bad')
-        with self.assertRaisesRegex(ValueError, 'invalid Drive model'):
-            runtime.preflight([archive], self.cache, self.base / 'stage', self.base / 'report.json')
-        self.assertFalse((self.base / 'stage').exists())
+        loaded = packages.load_package(archive)
+        models = loaded['sources']['models']
+        with self.assertRaisesRegex(ValueError, 'No public download URL'):
+            runtime.resolve_download_specs(
+                models,
+                {'models': {k: {**v, 'sources': []} for k, v in models.items()}},
+            )
         package = {'task': {'references': {'images': [], 'videos': ['motion.mp4']}}}
         with patch.object(runtime.shutil, 'which', return_value='/bin/ffprobe'), patch.object(
             runtime.subprocess, 'run', return_value=type('Result', (), {'stdout': '{"streams":[]}'})()
@@ -228,7 +222,7 @@ class RuntimeTests(TaskFixture):
                 runtime.check_media(package, self.base)
 
     @unittest.skipUnless(importlib.util.find_spec('PIL'), 'Pillow required for image decoding test')
-    def test_valid_and_malformed_images_are_checked_before_model_hashing(self):
+    def test_valid_and_malformed_images_are_checked_before_gpu_setup(self):
         image = self.base / 'valid.png'
         image.write_bytes(PNG)
         package = {'task': {'references': {'images': ['valid.png'], 'videos': []}}}
@@ -240,10 +234,11 @@ class RuntimeTests(TaskFixture):
             params={},
             references={'images': ['bad.png']},
         )
-        with patch.object(runtime, 'file_ok') as hashes:
+        sources_path = self.write_sources_file()
+        with patch.object(runtime, 'confirm_gpu') as gpu:
             with self.assertRaises(OSError):
-                runtime.preflight([archive], self.cache, self.base / 'stage', self.base / 'report.json')
-            hashes.assert_not_called()
+                runtime.run_batch([archive], sources_path, self.base / 'comfy', self.base / 'out', 'run-bad-img')
+            gpu.assert_not_called()
 
     @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg required for video decoding test')
     def test_real_video_stream_preflight(self):
@@ -271,12 +266,17 @@ class RuntimeTests(TaskFixture):
 
     def run_fake_batch(self, first_error=None):
         archives = [self.pack_script('one'), self.pack_script('two')]
-        ready = self.base / 'ready.json'
-        with redirect_stdout(io.StringIO()):
-            runtime.preflight(archives, self.cache, self.base / 'stage', ready)
+        sources_path = self.write_sources_file()
         root = self.base / 'comfy'
         output = self.base / 'outputs'
         calls = []
+        downloaded = []
+
+        def fake_download(dest, spec, mirror=False):
+            downloaded.append(dest.name)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            rel = dest.relative_to(root / 'models').as_posix()
+            shutil.copyfile(self.cache / rel, dest)
 
         def fake_run(runtime_dir, root_arg, package, directory, stage_dir, prefix, timeout, log_path):
             calls.append(package['task']['id'])
@@ -291,13 +291,16 @@ class RuntimeTests(TaskFixture):
 
         with patch.object(runtime, 'confirm_gpu'), patch.object(runtime, 'git_install'), patch.object(
             runtime, 'install_deps'
-        ), patch.object(runtime, 'run_script_task', side_effect=fake_run), redirect_stdout(io.StringIO()):
-            result = runtime.run_batch(ready, root, output, 'run-script')
-        return result, calls, output
+        ), patch.object(runtime, 'download_model', side_effect=fake_download), patch.object(
+            runtime, 'run_script_task', side_effect=fake_run
+        ), redirect_stdout(io.StringIO()):
+            result = runtime.run_batch(archives, sources_path, root, output, 'run-script')
+        return result, calls, output, downloaded
 
-    def test_script_batch_exports_outputs_and_logs(self):
-        result, calls, output = self.run_fake_batch()
+    def test_script_batch_downloads_models_and_exports_outputs_and_logs(self):
+        result, calls, output, downloaded = self.run_fake_batch()
         self.assertEqual(calls, ['one', 'two'])
+        self.assertEqual(len(downloaded), 2)
         self.assertEqual([t['status'] for t in result['tasks']], ['success', 'success'])
         self.assertEqual([t['mode'] for t in result['tasks']], ['script', 'script'])
         self.assertTrue((output / 'batch-run-script.log').is_file())
@@ -307,12 +310,12 @@ class RuntimeTests(TaskFixture):
             self.assertEqual(runtime.digest(Path(task['files'][0]['path'])), task['files'][0]['sha256'])
 
     def test_failure_continues_but_timeout_stops_queue(self):
-        result, _, _ = self.run_fake_batch(RuntimeError('sample failed'))
+        result, _, _, _ = self.run_fake_batch(RuntimeError('sample failed'))
         self.assertEqual([t['status'] for t in result['tasks']], ['failed', 'success'])
         with tempfile.TemporaryDirectory() as temp:
             old = self.base
             self.base = Path(temp)
-            result, calls, _ = self.run_fake_batch(TimeoutError('sample timed out'))
+            result, calls, _, _ = self.run_fake_batch(TimeoutError('sample timed out'))
             self.base = old
         self.assertEqual(len(calls), 1)
         self.assertEqual(result['skipped'], ['two'])
