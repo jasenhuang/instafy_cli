@@ -51,6 +51,7 @@ const KNOWN_NODE_PLUGINS: Record<string, string> = {
   MiniMaxH3Director: "ComfyUI_MiniMaxH3_Director",
   MiniMaxH3DirectorRefine: "ComfyUI_MiniMaxH3_Director",
   ComfyMiniMaxH3Director: "ComfyUI_MiniMaxH3_Director",
+  OpenH3ICDraft: "ComfyUI-OpenH3Regenerate2KIC",
   OpenH3ICComposeLatent: "ComfyUI-OpenH3Regenerate2KIC",
   OpenH3ICPrompt: "ComfyUI-OpenH3Regenerate2KIC",
   OpenH3ICSigmas: "ComfyUI-OpenH3Regenerate2KIC",
@@ -82,6 +83,22 @@ def _snap_17k5(frames):
 def _round_fps(fps):
     nearest = round(fps)
     return float(nearest) if abs(fps - nearest) < 0.01 else round(fps, 3)
+
+
+def _unwrap_director_images(value):
+    if isinstance(value, (list, tuple)):
+        if len(value) == 1:
+            return value[0]
+        if len(value) > 1 and all(hasattr(item, 'shape') for item in value):
+            import torch
+            return torch.cat(list(value), dim=0)
+    return value
+
+
+def _unwrap_director_audio(value):
+    if isinstance(value, (list, tuple)):
+        return value[0] if value else None
+    return value
 
 
 def _parse_rate(raw):
@@ -368,6 +385,23 @@ function defaultParamSpec(key: ScalarParamKey, isH3: boolean): ScriptParamSpec {
   }
 }
 
+const INLINED_MATH_OPS: Record<string, string> = {
+  multiply: "*",
+  add: "+",
+  subtract: "-",
+  divide: "/",
+};
+
+function isInlinedEasyMathFloat(node: PromptNode): boolean {
+  return (
+    node.class_type === "easy mathFloat" &&
+    typeof node.inputs.operation === "string" &&
+    node.inputs.operation in INLINED_MATH_OPS &&
+    "a" in node.inputs &&
+    "b" in node.inputs
+  );
+}
+
 function detectModelsAndPlugins(
   graph: PromptGraph,
   nodeIds: string[],
@@ -388,8 +422,10 @@ function detectModelsAndPlugins(
 
   for (const id of nodeIds) {
     const node = graph[id];
-    const plugin = KNOWN_NODE_PLUGINS[node.class_type];
-    if (plugin) plugins.add(plugin);
+    if (!isInlinedEasyMathFloat(node)) {
+      const plugin = KNOWN_NODE_PLUGINS[node.class_type];
+      if (plugin) plugins.add(plugin);
+    }
 
     for (const [field, value] of Object.entries(node.inputs)) {
       if (typeof value !== "string" || value.trim() === "") continue;
@@ -463,6 +499,23 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
 
   const ordered = reachableAndSorted(graph);
   const reachableSet = new Set(ordered);
+  const unreachableImportant = Object.keys(graph)
+    .filter(
+      (id) =>
+        !reachableSet.has(id) &&
+        /^(MiniMaxH3DirectorRefine|MiniMaxH3Director|UNETLoader|LoraLoaderModelOnly|ManualSigmas)$/.test(
+          graph[id].class_type,
+        ),
+    )
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  if (unreachableImportant.length > 0) {
+    const preview = unreachableImportant
+      .slice(0, 8)
+      .map((id) => `${id} (${graph[id].class_type})`)
+      .join(", ");
+    const suffix = unreachableImportant.length > 8 ? ` 等共 ${unreachableImportant.length} 个` : "";
+    warnings.push(`发现不可达节点（可能未连线，已跳过）: ${preview}${suffix}`);
+  }
   const directorNodeId = ordered.find((id) => graph[id].class_type === "MiniMaxH3Director");
   const directorNode = directorNodeId ? graph[directorNodeId] : undefined;
   const directorTimelineRaw =
@@ -636,13 +689,24 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
       bindNumericTarget(id, "passes", "refine_passes", { type: "integer", min: 1, max: 4 });
       bindNumericTarget(id, "refine_passes", "refine_passes", { type: "integer", min: 1, max: 4 });
       bindNumericTarget(id, "denoise", "refine_denoise", { type: "number", min: 0.01, max: 1 });
-      if (directorNodeId) {
-        overrideMap.set(`${id}\0tile_count`, "1");
-      }
       const sigmasLink = graph[id].inputs.sigmas;
       if (isLink(sigmasLink) && graph[sigmasLink[0]]?.class_type === "BasicScheduler") {
         bindNumericTarget(sigmasLink[0], "steps", "refine_steps", { type: "integer", min: 1, max: 100 });
         bindNumericTarget(sigmasLink[0], "denoise", "refine_denoise", { type: "number", min: 0.01, max: 1 });
+      }
+    } else if (ct === "OpenH3ICPrompt") {
+      if ("caption" in graph[id].inputs) {
+        overrideMap.set(`${id}\0caption`, "prompt");
+      }
+    } else if (ct === "OpenH3ICDraft" && directorNodeId) {
+      if ("target_width" in graph[id].inputs) {
+        overrideMap.set(`${id}\0target_width`, "_dir_width");
+      }
+      if ("target_height" in graph[id].inputs) {
+        overrideMap.set(`${id}\0target_height`, "_dir_height");
+      }
+      if ("frame_count" in graph[id].inputs) {
+        overrideMap.set(`${id}\0frame_count`, "_dir_total_frames");
       }
     } else if (ct === "H3UpscaleSizeLD") {
       bindNumericTarget(id, "megapixels", "megapixels", { type: "number", min: 0.05, max: 16 });
@@ -829,6 +893,17 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
       continue;
     }
 
+    // 2b. Inline `easy mathFloat` arithmetic to avoid depending on `comfyui-easy-use`
+    if (isInlinedEasyMathFloat(node)) {
+      const op = INLINED_MATH_OPS[node.inputs.operation as string];
+      const aVal = node.inputs.a;
+      const bVal = node.inputs.b;
+      const aExpr = isLink(aVal) ? `${pyVar(aVal[0])}[${aVal[1]}]` : pyLiteral(aVal);
+      const bExpr = isLink(bVal) ? `${pyVar(bVal[0])}[${bVal[1]}]` : pyLiteral(bVal);
+      lines.push(`    ${v} = (float(${aExpr}) ${op} float(${bExpr}),)`);
+      continue;
+    }
+
     // 3. Optional media loader nodes
     const mediaSlot = mediaNodeMap.get(id);
     if (mediaSlot) {
@@ -925,6 +1000,12 @@ export function compileWorkflow(sourceSpec: string, opts: CompileWorkflowOptions
         lines.push(`        ${field}=${expr},`);
       }
       lines.push("    )");
+    }
+
+    if (node.class_type === "MiniMaxH3Director") {
+      lines.push(
+        `    ${v} = (_unwrap_director_images(${v}[0]), _unwrap_director_audio(${v}[1]), *${v}[2:]) if isinstance(${v}, (list, tuple)) and len(${v}) >= 2 else ${v}`,
+      );
     }
 
     if (SAMPLER_NODES.has(node.class_type)) {

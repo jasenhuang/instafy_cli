@@ -578,6 +578,23 @@ assert 'UnetLoaderGGUF' in names and 'TextEncodeQwenImage21' in names and 'KSamp
     }
     assert.ok(dirWf.code.includes("build_director_timeline("));
     assert.ok(dirWf.code.includes("clear_vram_between_segments=True"));
-    assert.ok(dirWf.code.includes("tile_count=1"));
+    assert.ok(dirWf.code.includes("_unwrap_director_images("));
+    assert.ok(dirWf.code.includes("_unwrap_director_audio("));
+    assert.ok(dirWf.code.includes("tile_count=2"));
+
+    const aioWf = first.compiled.find((r) => r.workflow === "minimax_h3_director/minimax_h3_singularity_aio.json");
+    assert.ok(aioWf, "minimax_h3_director/minimax_h3_singularity_aio.json should be compiled");
+    assert.ok(aioWf.warnings.some((w) => w.includes("731 (MiniMaxH3DirectorRefine)")));
+    assert.ok(!aioWf.plugins.includes("comfyui-easy-use"));
+    assert.ok(aioWf.code.includes("float(") && aioWf.code.includes(" * float("));
+
+    const icWf = first.compiled.find((r) => r.workflow === "minimax_h3_director/minimax_h3_singularity_ic.json");
+    assert.ok(icWf, "minimax_h3_director/minimax_h3_singularity_ic.json should be compiled");
+    assert.ok(icWf.plugins.includes("ComfyUI-OpenH3Regenerate2KIC"));
+    assert.ok(!icWf.plugins.includes("comfyui-easy-use"));
+    assert.ok(icWf.code.includes("caption=prompt"));
+    assert.ok(icWf.code.includes("target_width=_dir_width"));
+    assert.ok(icWf.code.includes("target_height=_dir_height"));
+    assert.ok(icWf.code.includes("frame_count=_dir_total_frames"));
   });
 });
